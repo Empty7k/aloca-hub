@@ -1,0 +1,36 @@
+databaseChangeLog:
+  - include:
+      file: changes/001-criacao-tabela-trilha-desenvolvimento.sql
+      relativeToChangelogFile: true
+
+  - include:
+      file: changes/002-criacao-tabela-linguagem-programacao.sql
+      relativeToChangelogFile: true
+
+  - include:
+      file: changes/003-criacao-tabela-cargo.sql
+      relativeToChangelogFile: true
+
+  - include:
+      file: changes/004-criacao-tabela-graduacao-curso.sql
+      relativeToChangelogFile: true
+
+  - include:
+      file: changes/005-carga-inicial-trilhas.yaml
+      relativeToChangelogFile: true
+
+  - include:
+      file: changes/006-criacao-tabela-graduacao-instituicao.sql
+      relativeToChangelogFile: true
+
+  - include:
+      file: changes/007-criacao-tabela-importacao-instituicao.sql
+      relativeToChangelogFile: true
+
+  - include:
+      file: changes/008-criacao-tabela-erro-importacao-instituicao.sql
+      relativeToChangelogFile: true
+
+  - include:
+      file: changes/009-carga-inicial-linguagens.yaml
+      relativeToChangelogFile: true

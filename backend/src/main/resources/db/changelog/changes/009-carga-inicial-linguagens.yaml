@@ -1,0 +1,22 @@
+databaseChangeLog:
+  - changeSet:
+      id: 005-carga-inicial-linguagens
+      author: aloca-hub
+      preConditions:
+        - onFail: MARK_RAN
+        - sqlCheck:
+            expectedResult: "0"
+            sql: >-
+              SELECT COUNT(*) FROM databasechangelog
+              WHERE id = '005-carga-inicial-linguagens'
+                AND filename = 'db/changelog/changes/009-carga-inicial-linguagens.yaml'
+      changes:
+        - loadData:
+            tableName: linguagem_programacao
+            file: db/changelog/data/linguagens_programacao.csv
+            encoding: UTF-8
+            columns:
+              - column:
+                  header: nome
+                  name: nome
+                  type: STRING

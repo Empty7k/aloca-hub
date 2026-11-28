@@ -1,0 +1,26 @@
+databaseChangeLog:
+  - changeSet:
+      id: 005-carga-inicial-trilhas
+      author: aloca-hub
+      preConditions:
+        - onFail: MARK_RAN
+        - sqlCheck:
+            expectedResult: "0"
+            sql: >-
+              SELECT COUNT(*) FROM databasechangelog
+              WHERE id = '005-carga-inicial-trilhas'
+                AND filename = 'db/changelog/changes/005-carga-inicial-trilhas.yaml'
+      changes:
+        - loadData:
+            tableName: trilha_desenvolvimento
+            file: db/changelog/data/trilhas_desenvolvimento.csv
+            encoding: UTF-8
+            columns:
+              - column:
+                  header: nome
+                  name: nome
+                  type: STRING
+              - column:
+                  header: descricao
+                  name: descricao
+                  type: STRING
