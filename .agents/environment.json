@@ -1,0 +1,9 @@
+{
+  "install": "cd backend && ([ -f .env ] || tr -d '\\r' < .env.example > .env) && docker compose up -d postgres && POSTGRES_USER=$(grep -E '^POSTGRES_USER=' .env | cut -d= -f2-) && POSTGRES_DB=$(grep -E '^POSTGRES_DB=' .env | cut -d= -f2-) && for i in $(seq 1 60); do docker compose exec -T postgres pg_isready -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\" >/dev/null 2>&1 && break; sleep 1; done && docker compose exec -T postgres pg_isready -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\" >/dev/null && bash ./mvnw -B -DskipTests test-compile",
+  "terminals": [
+    {
+      "name": "AlocaHub API",
+      "command": "cd backend && bash ./mvnw -B spring-boot:run"
+    }
+  ]
+}
