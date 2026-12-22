@@ -7,6 +7,7 @@ import io.github.empty7k.alocahub.entity.CursoEntity;
 import io.github.empty7k.alocahub.entity.InstituicaoEntity;
 import io.github.empty7k.alocahub.entity.LinguagemEntity;
 import io.github.empty7k.alocahub.entity.TrilhaEntity;
+import io.github.empty7k.alocahub.enums.AcaoAuditoria;
 import io.github.empty7k.alocahub.enums.StatusCandidato;
 import io.github.empty7k.alocahub.exception.RecursoJaExisteException;
 import io.github.empty7k.alocahub.exception.RecursoNaoEncontradoException;
@@ -37,6 +38,7 @@ public class CandidatoService {
     private final CursoRepository cursoRepository;
     private final InstituicaoRepository instituicaoRepository;
     private final LinguagemRepository linguagemRepository;
+    private final AuditoriaService auditoriaService;
 
     public CandidatoResponseDTO criar(CandidatoRequestDTO request) {
         String email = request.email().strip().toLowerCase(Locale.ROOT);
@@ -58,7 +60,10 @@ public class CandidatoService {
                 .observacoes(normalizarOpcional(request.observacoes()))
                 .build();
 
-        return CandidatoMapper.toResponseDTO(candidatoRepository.save(candidato));
+        CandidatoEntity salvo = candidatoRepository.save(candidato);
+        auditoriaService.registrar(AcaoAuditoria.CRIAR, "CANDIDATO", salvo.getId().toString(),
+                "Candidato cadastrado (status=" + salvo.getStatus().name() + ")");
+        return CandidatoMapper.toResponseDTO(salvo);
     }
 
     @Transactional(readOnly = true)
@@ -110,12 +115,16 @@ public class CandidatoService {
         candidato.setLinguagens(buscarLinguagens(request.linguagemIds()));
         candidato.setObservacoes(normalizarOpcional(request.observacoes()));
 
-        return CandidatoMapper.toResponseDTO(candidatoRepository.save(candidato));
+        CandidatoEntity salvo = candidatoRepository.save(candidato);
+        auditoriaService.registrar(AcaoAuditoria.ATUALIZAR, "CANDIDATO", id.toString(),
+                "Candidato atualizado (status=" + salvo.getStatus().name() + ")");
+        return CandidatoMapper.toResponseDTO(salvo);
     }
 
     public void excluir(UUID id) {
         CandidatoEntity candidato = buscarEntidadePorId(id);
         candidatoRepository.delete(candidato);
+        auditoriaService.registrar(AcaoAuditoria.EXCLUIR, "CANDIDATO", id.toString(), "Candidato excluído logicamente.");
     }
 
     private TrilhaEntity buscarTrilhaOpcional(Integer trilhaId) {

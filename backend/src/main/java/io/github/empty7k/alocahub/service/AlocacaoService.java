@@ -6,6 +6,7 @@ import io.github.empty7k.alocahub.dto.alocacao.EncerrarAlocacaoRequestDTO;
 import io.github.empty7k.alocahub.entity.AlocacaoEntity;
 import io.github.empty7k.alocahub.entity.ColaboradorEntity;
 import io.github.empty7k.alocahub.entity.EmpresaEntity;
+import io.github.empty7k.alocahub.enums.AcaoAuditoria;
 import io.github.empty7k.alocahub.enums.StatusAlocacao;
 import io.github.empty7k.alocahub.enums.StatusColaborador;
 import io.github.empty7k.alocahub.exception.RecursoJaExisteException;
@@ -36,6 +37,7 @@ public class AlocacaoService {
     private final AlocacaoRepository alocacaoRepository;
     private final ColaboradorRepository colaboradorRepository;
     private final EmpresaRepository empresaRepository;
+    private final AuditoriaService auditoriaService;
 
     public AlocacaoResponseDTO criar(AlocacaoRequestDTO request) {
         ColaboradorEntity colaborador = buscarColaborador(request.colaboradorId());
@@ -69,6 +71,8 @@ public class AlocacaoService {
             colaboradorRepository.save(colaborador);
         }
 
+        auditoriaService.registrar(AcaoAuditoria.CRIAR, "ALOCACAO", salva.getId().toString(),
+                "Alocação criada (status=" + status.name() + ", dedicacao=" + salva.getPercentualDedicacao() + "%)");
         return AlocacaoMapper.toResponseDTO(salva);
     }
 
@@ -137,6 +141,8 @@ public class AlocacaoService {
             liberarColaboradorSeSemAlocacoesAtivas(colaboradorAnterior);
         }
 
+        auditoriaService.registrar(AcaoAuditoria.ATUALIZAR, "ALOCACAO", id.toString(),
+                "Alocação atualizada (status=" + novoStatus.name() + ")");
         return AlocacaoMapper.toResponseDTO(salva);
     }
 
@@ -158,6 +164,7 @@ public class AlocacaoService {
         AlocacaoEntity salva = alocacaoRepository.save(alocacao);
 
         liberarColaboradorSeSemAlocacoesAtivas(alocacao.getColaborador());
+        auditoriaService.registrar(AcaoAuditoria.ENCERRAR, "ALOCACAO", id.toString(), "Alocação encerrada.");
         return AlocacaoMapper.toResponseDTO(salva);
     }
 
@@ -166,6 +173,7 @@ public class AlocacaoService {
         ColaboradorEntity colaborador = alocacao.getColaborador();
         alocacaoRepository.delete(alocacao);
         liberarColaboradorSeSemAlocacoesAtivas(colaborador);
+        auditoriaService.registrar(AcaoAuditoria.EXCLUIR, "ALOCACAO", id.toString(), "Alocação excluída logicamente.");
     }
 
     private AlocacaoEntity buscarEntidadePorId(UUID id) {

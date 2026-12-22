@@ -38,6 +38,8 @@ class AlocacaoServiceTest {
     private ColaboradorRepository colaboradorRepository;
     @Mock
     private EmpresaRepository empresaRepository;
+    @Mock
+    private AuditoriaService auditoriaService;
 
     @InjectMocks
     private AlocacaoService alocacaoService;

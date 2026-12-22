@@ -46,6 +46,7 @@ security:
     secret: test-jwt-secret-key-aloca-hub-minimum-32-bytes-for-hs256-0123456789
     issuer: aloca-hub-test
     expiration-seconds: 3600
+    refresh-expiration-seconds: 604800
   cors:
     allowed-origins: http://localhost:3000
   rate-limit:

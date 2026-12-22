@@ -4,15 +4,19 @@ AlocaHub é uma API para organizar o recrutamento e a alocação de profissionai
 
 ## O que está disponível
 
-### Autenticação e segurança
+### Autenticação, usuários e auditoria (LGPD)
 
 | Rota | Acesso | Operações |
 | --- | --- | --- |
-| `POST /auth/login` | Público | Autentica usuário e retorna token JWT (`Bearer`) |
+| `POST /auth/login` | Público | Autentica usuário e retorna `accessToken` (JWT) + `refreshToken` |
+| `POST /auth/refresh` | Público | Rotaciona `refreshToken` e emite novo par de tokens (com detecção de reuso) |
+| `POST /auth/logout` | Público | Revoga o `refreshToken` informado |
 | `GET /auth/me` | Autenticado | Retorna o perfil do usuário autenticado |
-| `POST /auth/usuarios` | `ADMIN` | Cadastra novos usuários (`ADMIN`, `RECRUTADOR`, `GESTOR`, `VISUALIZADOR`) |
+| `PATCH /auth/me/senha` | Autenticado | Altera a senha do usuário autenticado e revoga sessões anteriores |
+| `/auth/usuarios` | `ADMIN` | CRUD completo (`POST`, `GET` paginado com filtros, `GET /{id}`, `PUT /{id}`, `DELETE /{id}`) |
+| `GET /auditoria` | `ADMIN` | Consulta a trilha imutável de auditoria LGPD (filtros `recurso`, `acao`, `usuarioId`) |
 
-A API usa Spring Security + OAuth2 Resource Server (JWT HS256), BCrypt, CORS configurável, cabeçalhos de segurança HTTP (`X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`) e *rate limiting* por IP.
+A API usa Spring Security + OAuth2 Resource Server (JWT HS256), refresh tokens opacos armazenados apenas como hash SHA-256, BCrypt, rastreabilidade (`criado_por`/`atualizado_por`), CORS configurável, cabeçalhos de segurança HTTP (`X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`) e *rate limiting* por IP.
 
 ### Domínio principal (Core)
 
@@ -33,7 +37,7 @@ A API usa Spring Security + OAuth2 Resource Server (JWT HS256), BCrypt, CORS con
 | Linguagens de programação | `/linguagens` | Cadastro (`Location`), consulta por ID, listagem paginada com filtro por nome (`PagedModel`), atualização e exclusão lógica |
 | Trilhas de desenvolvimento | `/trilhas` | Cadastro (`Location`), consulta por ID, listagem paginada com filtro por nome (`PagedModel`), atualização e exclusão lógica |
 
-Os erros HTTP seguem o padrão RFC 9457 (`ProblemDetail` / `application/problem+json`). O Liquibase aplica as migrações `001`–`015`, índices únicos parciais *case-insensitive* para soft delete e as cargas iniciais de trilhas e linguagens.
+Os erros HTTP seguem o padrão RFC 9457 (`ProblemDetail` / `application/problem+json`). O Liquibase aplica as migrações `001`–`017`, índices únicos parciais *case-insensitive* para soft delete e as cargas iniciais de trilhas e linguagens.
 
 ## Desenvolvimento local
 

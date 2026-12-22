@@ -412,4 +412,86 @@ class AlocaHubIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("DISPONIVEL"));
     }
+
+    @Test
+    void deveExecutarFluxoDeRefreshLogoutUsuariosEAuditoriaLgpd() throws Exception {
+        // 1. Login retorna accessToken e refreshToken
+        MvcResult loginRes = mockMvc.perform(post("/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + ADMIN_EMAIL + "\",\"senha\":\"" + ADMIN_PASSWORD + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.refreshToken").isNotEmpty())
+                .andReturn();
+        String rt1 = objectMapper.readTree(loginRes.getResponse().getContentAsString()).get("refreshToken").asString();
+
+        // 2. Rotacionar refreshToken -> rt2
+        MvcResult refreshRes = mockMvc.perform(post("/auth/refresh")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"refreshToken\":\"" + rt1 + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.refreshToken").isNotEmpty())
+                .andReturn();
+        String rt2 = objectMapper.readTree(refreshRes.getResponse().getContentAsString()).get("refreshToken").asString();
+
+        // 3. Reusar rt1 já revogado -> 401
+        mockMvc.perform(post("/auth/refresh")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"refreshToken\":\"" + rt1 + "\"}"))
+                .andExpect(status().isUnauthorized());
+
+        // 4. Novo login + logout
+        MvcResult login2 = mockMvc.perform(post("/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + ADMIN_EMAIL + "\",\"senha\":\"" + ADMIN_PASSWORD + "\"}"))
+                .andExpect(status().isOk())
+                .andReturn();
+        String rt3 = objectMapper.readTree(login2.getResponse().getContentAsString()).get("refreshToken").asString();
+
+        mockMvc.perform(post("/auth/logout")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"refreshToken\":\"" + rt3 + "\"}"))
+                .andExpect(status().isNoContent());
+
+        // 5. Gestão de usuários (criar, listar, atualizar, excluir)
+        MvcResult userRes = mockMvc.perform(post("/auth/usuarios")
+                        .header("Authorization", bearerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "nome": "Usuario Etapa5",
+                                  "email": "etapa5@alocahub.local",
+                                  "senha": "SenhaEtapa5!",
+                                  "perfil": "RECRUTADOR"
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String userId = objectMapper.readTree(userRes.getResponse().getContentAsString()).get("id").asString();
+
+        mockMvc.perform(get("/auth/usuarios").header("Authorization", bearerToken).param("nome", "Etapa5"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[*].id", hasItem(userId)));
+
+        mockMvc.perform(put("/auth/usuarios/{id}", userId)
+                        .header("Authorization", bearerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "nome": "Usuario Etapa5 Atualizado",
+                                  "email": "etapa5@alocahub.local",
+                                  "perfil": "GESTOR",
+                                  "ativo": true
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.perfil").value("GESTOR"));
+
+        mockMvc.perform(delete("/auth/usuarios/{id}", userId).header("Authorization", bearerToken))
+                .andExpect(status().isNoContent());
+
+        // 6. Trilha de auditoria LGPD registrada e acessível apenas para ADMIN
+        mockMvc.perform(get("/auditoria").header("Authorization", bearerToken).param("recurso", "AUTH"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page.totalElements").isNumber());
+    }
 }
