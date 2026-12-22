@@ -76,6 +76,12 @@ public class AlocacaoController {
         return ResponseEntity.ok(alocacaoService.atualizar(id, request));
     }
 
+    @PatchMapping("/{id}/ativar")
+    @Operation(summary = "Ativar alocação planejada e atualizar status do colaborador")
+    public ResponseEntity<AlocacaoResponseDTO> ativar(@PathVariable("id") UUID id) {
+        return ResponseEntity.ok(alocacaoService.ativar(id));
+    }
+
     @PatchMapping("/{id}/encerrar")
     @Operation(summary = "Encerrar alocação e atualizar status do colaborador")
     public ResponseEntity<AlocacaoResponseDTO> encerrar(

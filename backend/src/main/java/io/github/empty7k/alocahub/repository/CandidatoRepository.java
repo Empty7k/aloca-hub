@@ -43,4 +43,7 @@ public interface CandidatoRepository extends JpaRepository<CandidatoEntity, UUID
     boolean existsByEmailIgnoreCaseAndIdNot(String email, UUID id);
 
     List<CandidatoEntity> findByStatusNotIn(Collection<StatusCandidato> statuses);
+
+    @Query("SELECT c.status, COUNT(c) FROM CandidatoEntity c GROUP BY c.status")
+    List<Object[]> contarPorStatus();
 }

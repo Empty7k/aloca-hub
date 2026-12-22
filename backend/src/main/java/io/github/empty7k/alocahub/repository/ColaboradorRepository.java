@@ -42,4 +42,11 @@ public interface ColaboradorRepository extends JpaRepository<ColaboradorEntity, 
     boolean existsByEmailCorporativoIgnoreCaseAndIdNot(String emailCorporativo, UUID id);
 
     List<ColaboradorEntity> findByStatus(StatusColaborador status);
+
+    long countByStatusNot(StatusColaborador status);
+
+    long countByStatus(StatusColaborador status);
+
+    @Query("SELECT c.senioridade, COUNT(c) FROM ColaboradorEntity c WHERE c.status <> 'INATIVO' GROUP BY c.senioridade")
+    List<Object[]> contarAtivosPorSenioridade();
 }

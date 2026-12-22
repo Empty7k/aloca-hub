@@ -26,6 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 
@@ -33,6 +34,8 @@ import java.util.UUID;
 @RequiredArgsConstructor
 @Transactional
 public class AlocacaoService {
+
+    private static final LocalDate FIM_ABERTO = LocalDate.of(9999, 12, 31);
 
     private final AlocacaoRepository alocacaoRepository;
     private final ColaboradorRepository colaboradorRepository;
@@ -47,9 +50,12 @@ public class AlocacaoService {
         validarDatas(request.dataInicio(), request.dataFimPrevista());
 
         StatusAlocacao status = request.status() != null ? request.status() : StatusAlocacao.ATIVA;
-        if (status == StatusAlocacao.ATIVA) {
-            int somaAtual = alocacaoRepository.somarPercentualAtivoPorColaborador(colaborador.getId());
-            validarDedicacao(somaAtual, request.percentualDedicacao());
+        if (ocupaCapacidade(status)) {
+            LocalDate fimEfetivo = fimEfetivo(request.dataFimPrevista());
+            List<AlocacaoEntity> conflitantes = alocacaoRepository.findConflitantesPorPeriodo(
+                    colaborador.getId(), request.dataInicio(), fimEfetivo);
+            validarCapacidadeNoPeriodo(
+                    conflitantes, request.dataInicio(), request.dataFimPrevista(), request.percentualDedicacao());
         }
 
         AlocacaoEntity alocacao = AlocacaoEntity.builder()
@@ -113,9 +119,12 @@ public class AlocacaoService {
         validarDatas(request.dataInicio(), request.dataFimPrevista());
 
         StatusAlocacao novoStatus = request.status() != null ? request.status() : alocacao.getStatus();
-        if (novoStatus == StatusAlocacao.ATIVA) {
-            int somaOutros = alocacaoRepository.somarPercentualAtivoPorColaboradorExcluindo(colaborador.getId(), id);
-            validarDedicacao(somaOutros, request.percentualDedicacao());
+        if (ocupaCapacidade(novoStatus)) {
+            LocalDate fimEfetivo = fimEfetivo(request.dataFimPrevista());
+            List<AlocacaoEntity> conflitantes = alocacaoRepository.findConflitantesPorPeriodoExcluindo(
+                    colaborador.getId(), id, request.dataInicio(), fimEfetivo);
+            validarCapacidadeNoPeriodo(
+                    conflitantes, request.dataInicio(), request.dataFimPrevista(), request.percentualDedicacao());
         }
 
         alocacao.setColaborador(colaborador);
@@ -143,6 +152,30 @@ public class AlocacaoService {
 
         auditoriaService.registrar(AcaoAuditoria.ATUALIZAR, "ALOCACAO", id.toString(),
                 "Alocação atualizada (status=" + novoStatus.name() + ")");
+        return AlocacaoMapper.toResponseDTO(salva);
+    }
+
+    public AlocacaoResponseDTO ativar(UUID id) {
+        AlocacaoEntity alocacao = buscarEntidadePorId(id);
+        if (alocacao.getStatus() != StatusAlocacao.PLANEJADA) {
+            throw new RequisicaoInvalidaException("Apenas alocações planejadas podem ser ativadas.");
+        }
+
+        ColaboradorEntity colaborador = alocacao.getColaborador();
+        validarElegibilidade(colaborador, alocacao.getEmpresa());
+        List<AlocacaoEntity> conflitantes = alocacaoRepository.findConflitantesPorPeriodoExcluindo(
+                colaborador.getId(), id, alocacao.getDataInicio(), fimEfetivo(alocacao.getDataFimPrevista()));
+        validarCapacidadeNoPeriodo(
+                conflitantes, alocacao.getDataInicio(), alocacao.getDataFimPrevista(), alocacao.getPercentualDedicacao());
+
+        alocacao.setStatus(StatusAlocacao.ATIVA);
+        AlocacaoEntity salva = alocacaoRepository.save(alocacao);
+
+        colaborador.setStatus(StatusColaborador.ALOCADO);
+        colaboradorRepository.save(colaborador);
+
+        auditoriaService.registrar(AcaoAuditoria.ALTERAR_STATUS, "ALOCACAO", id.toString(),
+                "Alocação planejada ativada.");
         return AlocacaoMapper.toResponseDTO(salva);
     }
 
@@ -176,6 +209,52 @@ public class AlocacaoService {
         auditoriaService.registrar(AcaoAuditoria.EXCLUIR, "ALOCACAO", id.toString(), "Alocação excluída logicamente.");
     }
 
+    private void validarCapacidadeNoPeriodo(
+            List<AlocacaoEntity> conflitantes,
+            LocalDate inicio,
+            LocalDate fimPrevisto,
+            int novaDedicacao) {
+        List<IntervaloEvento> eventos = new ArrayList<>();
+        LocalDate fimNova = fimEfetivo(fimPrevisto);
+
+        // Intervalos inclusivos [inicio, fim]: +delta em inicio, -delta em fim+1
+        adicionarEventos(eventos, inicio, fimNova, novaDedicacao);
+        for (AlocacaoEntity existente : conflitantes) {
+            adicionarEventos(
+                    eventos,
+                    existente.getDataInicio(),
+                    fimEfetivo(existente.getDataFimPrevista()),
+                    existente.getPercentualDedicacao());
+        }
+
+        // Em empate de data, processa saídas (-delta) antes de entradas (+delta)
+        eventos.sort(Comparator.comparing(IntervaloEvento::data)
+                .thenComparingInt(IntervaloEvento::delta));
+
+        int dedicacaoAtual = 0;
+        for (IntervaloEvento evento : eventos) {
+            dedicacaoAtual += evento.delta();
+            if (dedicacaoAtual > 100) {
+                throw new RecursoJaExisteException("A dedicação total do colaborador excede 100% no período informado.");
+            }
+        }
+    }
+
+    private void adicionarEventos(List<IntervaloEvento> eventos, LocalDate inicio, LocalDate fim, int percentual) {
+        eventos.add(new IntervaloEvento(inicio, percentual));
+        if (fim.isBefore(FIM_ABERTO)) {
+            eventos.add(new IntervaloEvento(fim.plusDays(1), -percentual));
+        }
+    }
+
+    private boolean ocupaCapacidade(StatusAlocacao status) {
+        return status == StatusAlocacao.ATIVA || status == StatusAlocacao.PLANEJADA;
+    }
+
+    private LocalDate fimEfetivo(LocalDate dataFimPrevista) {
+        return dataFimPrevista != null ? dataFimPrevista : FIM_ABERTO;
+    }
+
     private AlocacaoEntity buscarEntidadePorId(UUID id) {
         return alocacaoRepository.findById(id)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Alocação não encontrada."));
@@ -206,12 +285,6 @@ public class AlocacaoService {
         }
     }
 
-    private void validarDedicacao(int somaAtual, int novaDedicacao) {
-        if (somaAtual + novaDedicacao > 100) {
-            throw new RecursoJaExisteException("A dedicação total do colaborador excede 100%.");
-        }
-    }
-
     private void liberarColaboradorSeSemAlocacoesAtivas(ColaboradorEntity colaborador) {
         long ativas = alocacaoRepository.countByColaboradorIdAndStatus(colaborador.getId(), StatusAlocacao.ATIVA);
         if (ativas == 0 && colaborador.getStatus() == StatusColaborador.ALOCADO) {
@@ -222,5 +295,8 @@ public class AlocacaoService {
 
     private String normalizarOpcional(String valor) {
         return (valor == null || valor.isBlank()) ? null : valor.strip();
+    }
+
+    private record IntervaloEvento(LocalDate data, int delta) {
     }
 }

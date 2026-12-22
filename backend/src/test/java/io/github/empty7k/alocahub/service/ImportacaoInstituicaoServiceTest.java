@@ -43,6 +43,9 @@ class ImportacaoInstituicaoServiceTest {
     @Mock
     private InstituicaoRepository instituicaoRepository;
 
+    @Mock
+    private org.springframework.beans.factory.ObjectProvider<ImportacaoInstituicaoAsyncProcessor> asyncProcessorProvider;
+
     @InjectMocks
     private ImportacaoInstituicaoService service;
 

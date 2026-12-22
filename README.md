@@ -25,7 +25,10 @@ A API usa Spring Security + OAuth2 Resource Server (JWT HS256), refresh tokens o
 | Empresas | `/empresas` | CRUD completo com UUID, validação real de CNPJ, filtro por nome e exclusão lógica |
 | Candidatos | `/candidatos` | CRUD completo com UUID, vínculo com trilha/curso/instituição/linguagens, filtro por nome/status e exclusão lógica |
 | Colaboradores | `/colaboradores` | CRUD completo com UUID, cargo/trilha/linguagens, conversão automática de candidato para `CONTRATADO` e exclusão lógica |
-| Alocações | `/alocacoes` | CRUD completo, controle de dedicação total ≤ 100%, sincronização automática de status do colaborador (`ALOCADO`/`DISPONIVEL`) e `PATCH /alocacoes/{id}/encerrar` |
+| Alocações | `/alocacoes` | CRUD completo, validação temporal de capacidade ≤ 100% (*sweep-line* entre `ATIVA` e `PLANEJADA`), `PATCH /alocacoes/{id}/ativar`, sincronização automática de status (`ALOCADO`/`DISPONIVEL`) e `PATCH /alocacoes/{id}/encerrar` |
+| Vagas e Matching | `/vagas` | CRUD completo, `PATCH /vagas/{id}/fechar` e `GET /vagas/{id}/matching` (score 0–100 por senioridade, trilha e linguagens) |
+| Candidaturas | `/candidaturas` | Registro de candidatura (coloca vaga em `EM_ANDAMENTO`), listagem paginada e `PATCH /candidaturas/{id}/etapa` sincronizando o status do candidato |
+| Dashboard / KPIs | `/dashboard/resumo` | Taxa de ocupação, *bench*, vagas abertas, alocações ativas/planejadas, distribuições e alocações próximas do vencimento |
 
 ### Catálogos auxiliares
 
@@ -33,11 +36,11 @@ A API usa Spring Security + OAuth2 Resource Server (JWT HS256), refresh tokens o
 | --- | --- | --- |
 | Cargos | `/cargos` | Cadastro (`Location`), consulta por ID, listagem paginada com filtro por nome (`PagedModel`), atualização e exclusão lógica |
 | Cursos | `/cursos` | Cadastro (`Location`), consulta por ID, listagem paginada com filtro por nome (`PagedModel`), atualização e exclusão lógica |
-| Instituições de ensino | `/instituicoes` | Cadastro (`Location`), consulta por ID, listagem paginada com filtro por nome (`PagedModel`), atualização, exclusão lógica e importação CSV (`/instituicoes/importacoes`, consulta e erros paginados) |
+| Instituições de ensino | `/instituicoes` | Cadastro (`Location`), consulta por ID, listagem paginada com filtro por nome (`PagedModel`), atualização, exclusão lógica e importação CSV síncrona (`/instituicoes/importacoes`) ou assíncrona (`/instituicoes/importacoes/assincrona` → `202 Accepted`) |
 | Linguagens de programação | `/linguagens` | Cadastro (`Location`), consulta por ID, listagem paginada com filtro por nome (`PagedModel`), atualização e exclusão lógica |
 | Trilhas de desenvolvimento | `/trilhas` | Cadastro (`Location`), consulta por ID, listagem paginada com filtro por nome (`PagedModel`), atualização e exclusão lógica |
 
-Os erros HTTP seguem o padrão RFC 9457 (`ProblemDetail` / `application/problem+json`). O Liquibase aplica as migrações `001`–`017`, índices únicos parciais *case-insensitive* para soft delete e as cargas iniciais de trilhas e linguagens.
+Os erros HTTP seguem o padrão RFC 9457 (`ProblemDetail` / `application/problem+json`). O Liquibase aplica as migrações `001`–`019`, índices únicos parciais *case-insensitive* para soft delete e as cargas iniciais de trilhas e linguagens.
 
 ## Desenvolvimento local
 

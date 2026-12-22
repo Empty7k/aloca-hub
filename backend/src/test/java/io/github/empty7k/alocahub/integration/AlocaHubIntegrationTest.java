@@ -589,4 +589,40 @@ class AlocaHubIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("FECHADA"));
     }
+
+    @Test
+    void deveRetornarDashboardResumoEProcessarCsvAssincrono() throws Exception {
+        mockMvc.perform(get("/dashboard/resumo").header("Authorization", bearerToken).param("diasAviso", "30"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.taxaOcupacaoPercentual").isNumber())
+                .andExpect(jsonPath("$.alocacoesProximasVencimento").isArray());
+
+        String csv = "nome,cidade,uf\nUniversidade Async IT,Florianópolis,SC\n";
+        MockMultipartFile file = new MockMultipartFile(
+                "arquivo", "async-it.csv", "text/csv", csv.getBytes(StandardCharsets.UTF_8));
+
+        MvcResult asyncRes = mockMvc.perform(multipart("/instituicoes/importacoes/assincrona")
+                        .file(file)
+                        .header("Authorization", bearerToken))
+                .andExpect(status().isAccepted())
+                .andExpect(header().exists("Location"))
+                .andExpect(jsonPath("$.status").value("PENDENTE"))
+                .andReturn();
+
+        int importacaoId = objectMapper.readTree(asyncRes.getResponse().getContentAsString()).get("id").asInt();
+
+        String statusFinal = "PENDENTE";
+        for (int i = 0; i < 25; i++) {
+            MvcResult poll = mockMvc.perform(get("/instituicoes/importacoes/{id}", importacaoId)
+                            .header("Authorization", bearerToken))
+                    .andExpect(status().isOk())
+                    .andReturn();
+            statusFinal = objectMapper.readTree(poll.getResponse().getContentAsString()).get("status").asString();
+            if ("CONCLUIDA".equals(statusFinal) || "FALHA".equals(statusFinal)) {
+                break;
+            }
+            Thread.sleep(200);
+        }
+        org.assertj.core.api.Assertions.assertThat(statusFinal).isEqualTo("CONCLUIDA");
+    }
 }
