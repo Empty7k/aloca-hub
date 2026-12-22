@@ -17,6 +17,7 @@ import org.springframework.web.method.annotation.HandlerMethodValidationExceptio
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.time.OffsetDateTime;
 import java.util.Comparator;
@@ -155,11 +156,14 @@ public class GlobalExceptionHandler {
         return criarProblemDetail(HttpStatus.FORBIDDEN, "Acesso negado", mensagem);
     }
 
-    @ExceptionHandler(RecursoNaoEncontradoException.class)
-    public ResponseEntity<ProblemDetail> tratarRecursoNaoEncontrado(RecursoNaoEncontradoException ex) {
-        log.warn("Recurso não encontrado: {}", ex.getMessage());
+    @ExceptionHandler({RecursoNaoEncontradoException.class, NoResourceFoundException.class})
+    public ResponseEntity<ProblemDetail> tratarRecursoNaoEncontrado(Exception ex) {
+        String mensagem = ex instanceof RecursoNaoEncontradoException
+                ? ex.getMessage()
+                : "Recurso não encontrado.";
+        log.warn("Recurso não encontrado: {}", mensagem);
 
-        return criarProblemDetail(HttpStatus.NOT_FOUND, "Recurso não encontrado", ex.getMessage());
+        return criarProblemDetail(HttpStatus.NOT_FOUND, "Recurso não encontrado", mensagem);
     }
 
     @ExceptionHandler(RecursoJaExisteException.class)

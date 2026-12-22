@@ -39,6 +39,7 @@ CREATE UNIQUE INDEX uk_candidato_email_ativo
 CREATE TABLE candidato_linguagem (
     candidato_id UUID NOT NULL,
     linguagem_programacao_id INTEGER NOT NULL,
+    data_exclusao TIMESTAMP NULL,
 
     CONSTRAINT pk_candidato_linguagem PRIMARY KEY (candidato_id, linguagem_programacao_id),
     CONSTRAINT fk_candidato_linguagem_candidato

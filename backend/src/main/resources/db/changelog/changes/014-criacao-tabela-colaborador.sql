@@ -38,6 +38,7 @@ CREATE UNIQUE INDEX uk_colaborador_email_ativo
 CREATE TABLE colaborador_linguagem (
     colaborador_id UUID NOT NULL,
     linguagem_programacao_id INTEGER NOT NULL,
+    data_exclusao TIMESTAMP NULL,
 
     CONSTRAINT pk_colaborador_linguagem PRIMARY KEY (colaborador_id, linguagem_programacao_id),
     CONSTRAINT fk_colaborador_linguagem_colaborador
