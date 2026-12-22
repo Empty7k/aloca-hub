@@ -4,6 +4,7 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.slf4j.MDC;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
@@ -12,8 +13,6 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
 import java.time.OffsetDateTime;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicInteger;
 
 public class RateLimitFilter extends OncePerRequestFilter {
 
@@ -22,17 +21,30 @@ public class RateLimitFilter extends OncePerRequestFilter {
     private final boolean enabled;
     private final int loginRequestsPerMinute;
     private final int apiRequestsPerMinute;
+    private final boolean trustProxyHeaders;
+    private final RateLimitStore store;
     private final ObjectMapper objectMapper;
-    private final ConcurrentHashMap<String, WindowCounter> counters = new ConcurrentHashMap<>();
 
     public RateLimitFilter(
             boolean enabled,
             int loginRequestsPerMinute,
             int apiRequestsPerMinute,
             ObjectMapper objectMapper) {
+        this(enabled, loginRequestsPerMinute, apiRequestsPerMinute, false, new InMemoryRateLimitStore(), objectMapper);
+    }
+
+    public RateLimitFilter(
+            boolean enabled,
+            int loginRequestsPerMinute,
+            int apiRequestsPerMinute,
+            boolean trustProxyHeaders,
+            RateLimitStore store,
+            ObjectMapper objectMapper) {
         this.enabled = enabled;
         this.loginRequestsPerMinute = loginRequestsPerMinute;
         this.apiRequestsPerMinute = apiRequestsPerMinute;
+        this.trustProxyHeaders = trustProxyHeaders;
+        this.store = store;
         this.objectMapper = objectMapper;
     }
 
@@ -58,22 +70,22 @@ public class RateLimitFilter extends OncePerRequestFilter {
         int limit = isLogin ? loginRequestsPerMinute : apiRequestsPerMinute;
         String key = extrairIp(request) + ":" + bucket;
 
-        long agora = System.currentTimeMillis();
-        WindowCounter counter = counters.compute(key, (k, existente) -> {
-            if (existente == null || agora - existente.windowStart >= WINDOW_MILLIS) {
-                return new WindowCounter(agora, new AtomicInteger(1));
-            }
-            existente.count.incrementAndGet();
-            return existente;
-        });
+        int count = store.incrementAndGet(key, WINDOW_MILLIS);
+        int remaining = Math.max(0, limit - count);
+        response.setHeader("X-RateLimit-Limit", String.valueOf(limit));
+        response.setHeader("X-RateLimit-Remaining", String.valueOf(remaining));
 
-        if (counter.count.get() > limit) {
+        if (count > limit) {
             ProblemDetail problem = ProblemDetail.forStatusAndDetail(
                     HttpStatus.TOO_MANY_REQUESTS,
                     "Limite de requisições excedido. Tente novamente em instantes."
             );
             problem.setTitle("Muitas requisições");
             problem.setProperty("timestamp", OffsetDateTime.now());
+            String correlationId = MDC.get(CorrelationIdFilter.MDC_KEY);
+            if (correlationId != null && !correlationId.isBlank()) {
+                problem.setProperty(CorrelationIdFilter.MDC_KEY, correlationId);
+            }
 
             response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
             response.setHeader("Retry-After", "60");
@@ -86,13 +98,12 @@ public class RateLimitFilter extends OncePerRequestFilter {
     }
 
     private String extrairIp(HttpServletRequest request) {
-        String forwarded = request.getHeader("X-Forwarded-For");
-        if (forwarded != null && !forwarded.isBlank()) {
-            return forwarded.split(",")[0].strip();
+        if (trustProxyHeaders) {
+            String forwarded = request.getHeader("X-Forwarded-For");
+            if (forwarded != null && !forwarded.isBlank()) {
+                return forwarded.split(",")[0].strip();
+            }
         }
         return request.getRemoteAddr() != null ? request.getRemoteAddr() : "unknown";
-    }
-
-    private record WindowCounter(long windowStart, AtomicInteger count) {
     }
 }

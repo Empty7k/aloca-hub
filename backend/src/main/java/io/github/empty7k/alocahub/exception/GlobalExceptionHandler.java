@@ -1,6 +1,8 @@
 package io.github.empty7k.alocahub.exception;
 
 import lombok.extern.slf4j.Slf4j;
+import io.github.empty7k.alocahub.security.CorrelationIdFilter;
+import org.slf4j.MDC;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -34,6 +36,10 @@ public class GlobalExceptionHandler {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
         problem.setTitle(title);
         problem.setProperty("timestamp", OffsetDateTime.now());
+        String correlationId = MDC.get(CorrelationIdFilter.MDC_KEY);
+        if (correlationId != null && !correlationId.isBlank()) {
+            problem.setProperty(CorrelationIdFilter.MDC_KEY, correlationId);
+        }
         return ResponseEntity.status(status)
                 .contentType(MediaType.APPLICATION_PROBLEM_JSON)
                 .body(problem);

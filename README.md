@@ -53,7 +53,13 @@ O back-end usa Java 21, Spring Boot 4, Spring Security (JWT), Spring Data JPA, P
    cp .env.example .env
    ```
 
-2. Inicie o PostgreSQL (exposto apenas em `127.0.0.1:5432`) e execute a API:
+2. **Subida completa com Docker Compose (API + PostgreSQL):**
+
+   ```bash
+   docker compose up -d --build
+   ```
+
+   Ou apenas o banco local (exposto em `127.0.0.1:5432`) para rodar a API via Maven:
 
    ```bash
    docker compose up -d postgres
@@ -64,10 +70,19 @@ O back-end usa Java 21, Spring Boot 4, Spring Security (JWT), Spring Data JPA, P
 
 ## Documentação e observabilidade
 
-- **Swagger UI (suporta Bearer JWT):** `http://localhost:8080/swagger-ui.html`
+- **Swagger UI (suporta Bearer JWT; desativado por padrão em `prod`):** `http://localhost:8080/swagger-ui.html`
 - **Especificação OpenAPI (JSON):** `http://localhost:8080/v3/api-docs`
 - **Health check e probes:** `/actuator/health`, `/actuator/health/liveness`, `/actuator/health/readiness`
 - **Informações da aplicação:** `/actuator/info`
+- **Métricas (restrito a `ADMIN`):** `/actuator/metrics`
+- **Rastreamento distribuído:** cabeçalho `X-Correlation-Id` propagado/gerado em todas as requisições, inserido no MDC dos logs e nas respostas `ProblemDetail` (RFC 9457).
+- **Logs estruturados (produção):** ative `SPRING_PROFILES_ACTIVE=prod` para emissão nativa de logs JSON no formato ECS (`logging.structured.format.console: ecs`).
+- **Rate limiting resiliente:** armazenamento extensível (`RateLimitStore` / `InMemoryRateLimitStore` com limpeza automática de janelas expiradas), headers `X-RateLimit-Limit` / `X-RateLimit-Remaining` e confiança em `X-Forwarded-For` controlada por `RATE_LIMIT_TRUST_PROXY_HEADERS` (padrão `false`).
+
+## CI/CD
+
+- **CI (`.github/workflows/ci.yml`):** em `push` e `pull_request` para `main` e `develop`, executa os testes (`unit`, `@WebMvcTest` e `Testcontainers` com PostgreSQL 18) e valida o build da imagem Docker (`backend/Dockerfile`).
+- **CD (`.github/workflows/cd.yml`):** em `push` para `main`, tags `v*` ou disparo manual, publica a imagem multi-stage (usuário não-root `alocahub`) no GitHub Container Registry (`ghcr.io/<owner>/<repo>`).
 
 ## Testes
 
@@ -76,6 +91,6 @@ cd backend
 bash ./mvnw test
 ```
 
-O teste `AlocaHubIntegrationTest` utiliza **Testcontainers** (`postgres:18-alpine`) automaticamente quando o Docker está disponível (e no CI em `.github/workflows/ci.yml`), validando as migrações `001`–`015`, autenticação JWT, soft delete, importação CSV, Actuator, OpenAPI e o fluxo ponta a ponta do core.
+O teste `AlocaHubIntegrationTest` utiliza **Testcontainers** (`postgres:18-alpine`) automaticamente quando o Docker está disponível (e no CI em `.github/workflows/ci.yml`), validando as migrações `001`–`019`, autenticação JWT, refresh tokens, auditoria LGPD, soft delete, importação CSV (síncrona e assíncrona), vagas/matching/candidaturas, dashboard, `X-Correlation-Id`, Actuator e OpenAPI.
 
 Mantido por **David Alex**.

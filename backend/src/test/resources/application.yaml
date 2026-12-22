@@ -19,7 +19,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,metrics
   endpoint:
     health:
       show-details: never
@@ -33,7 +33,7 @@ info:
   app:
     name: AlocaHub API
     description: API para organização do recrutamento e alocação de profissionais de TI
-    version: 0.2.0
+    version: 0.3.0
 
 springdoc:
   swagger-ui:
@@ -51,6 +51,7 @@ security:
     allowed-origins: http://localhost:3000
   rate-limit:
     enabled: false
+    trust-proxy-headers: false
   bootstrap:
     admin-email: ""
     admin-password: ""

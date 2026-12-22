@@ -1,6 +1,8 @@
 package io.github.empty7k.alocahub.config;
 
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
+import io.github.empty7k.alocahub.security.CorrelationIdFilter;
+import io.github.empty7k.alocahub.security.InMemoryRateLimitStore;
 import io.github.empty7k.alocahub.security.JwtTokenService;
 import io.github.empty7k.alocahub.security.RateLimitFilter;
 import io.github.empty7k.alocahub.security.RestAccessDeniedHandler;
@@ -26,6 +28,7 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.header.HeaderWriterFilter;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
@@ -63,6 +66,9 @@ public class SecurityConfig {
 
     @Value("${security.rate-limit.api-requests-per-minute:120}")
     private int apiRequestsPerMinute;
+
+    @Value("${security.rate-limit.trust-proxy-headers:false}")
+    private boolean trustProxyHeaders;
 
     @Bean
     public PasswordEncoder passwordEncoder() {
@@ -115,8 +121,8 @@ public class SecurityConfig {
                 .toList();
         configuration.setAllowedOrigins(origins);
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        configuration.setAllowedHeaders(List.of("Authorization", "Content-Type"));
-        configuration.setExposedHeaders(List.of("Location"));
+        configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", CorrelationIdFilter.HEADER_NAME));
+        configuration.setExposedHeaders(List.of("Location", CorrelationIdFilter.HEADER_NAME));
         configuration.setAllowCredentials(false);
         configuration.setMaxAge(3600L);
 
@@ -135,8 +141,14 @@ public class SecurityConfig {
 
         RestAuthenticationEntryPoint entryPoint = new RestAuthenticationEntryPoint(objectMapper);
         RestAccessDeniedHandler accessDeniedHandler = new RestAccessDeniedHandler(objectMapper);
+        CorrelationIdFilter correlationIdFilter = new CorrelationIdFilter();
         RateLimitFilter rateLimitFilter = new RateLimitFilter(
-                rateLimitEnabled, loginRequestsPerMinute, apiRequestsPerMinute, objectMapper);
+                rateLimitEnabled,
+                loginRequestsPerMinute,
+                apiRequestsPerMinute,
+                trustProxyHeaders,
+                new InMemoryRateLimitStore(),
+                objectMapper);
 
         return http
                 .csrf(AbstractHttpConfigurer::disable)
@@ -149,6 +161,7 @@ public class SecurityConfig {
                                 .policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER))
                         .permissionsPolicyHeader(permissions -> permissions
                                 .policy("geolocation=(), microphone=(), camera=()")))
+                .addFilterBefore(correlationIdFilter, HeaderWriterFilter.class)
                 .addFilterBefore(rateLimitFilter, BearerTokenAuthenticationFilter.class)
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.POST, "/auth/login", "/auth/refresh", "/auth/logout").permitAll()
@@ -160,6 +173,7 @@ public class SecurityConfig {
                                 "/swagger-ui/**",
                                 "/v3/api-docs/**"
                         ).permitAll()
+                        .requestMatchers("/actuator/metrics", "/actuator/metrics/**").hasRole("ADMIN")
                         .requestMatchers("/auth/usuarios/**", "/auditoria/**").hasRole("ADMIN")
                         .requestMatchers("/auth/me", "/auth/me/**").authenticated()
                         .requestMatchers(HttpMethod.GET,

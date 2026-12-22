@@ -1,0 +1,13 @@
+logging:
+  structured:
+    format:
+      console: ecs
+  level:
+    root: INFO
+    io.github.empty7k.alocahub: INFO
+
+springdoc:
+  swagger-ui:
+    enabled: ${SWAGGER_UI_ENABLED:false}
+  api-docs:
+    enabled: ${API_DOCS_ENABLED:false}
