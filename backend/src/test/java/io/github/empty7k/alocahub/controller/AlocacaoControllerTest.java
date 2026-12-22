@@ -66,6 +66,7 @@ class AlocacaoControllerTest {
         when(alocacaoService.listar(eq(colabId), eq(null), eq(StatusAlocacao.ATIVA), any()))
                 .thenReturn(new PageImpl<>(List.of(ativa), PageRequest.of(0, 10), 1));
         when(alocacaoService.encerrar(eq(id), any(EncerrarAlocacaoRequestDTO.class))).thenReturn(encerrada);
+        when(alocacaoService.ativar(id)).thenReturn(ativa);
         doNothing().when(alocacaoService).excluir(id);
 
         var visualizador = jwt().authorities(new SimpleGrantedAuthority("ROLE_VISUALIZADOR"));
@@ -94,6 +95,10 @@ class AlocacaoControllerTest {
                         .param("status", "ATIVA"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[0].projeto").value("Plataforma"));
+
+        mockMvc.perform(patch("/alocacoes/{id}/ativar", id).with(gestor))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ATIVA"));
 
         mockMvc.perform(patch("/alocacoes/{id}/encerrar", id).with(gestor)
                         .contentType(MediaType.APPLICATION_JSON)

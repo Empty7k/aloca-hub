@@ -14,6 +14,7 @@ import io.github.empty7k.alocahub.usecase.instituicao.ConsultarImportacaoInstitu
 import io.github.empty7k.alocahub.usecase.instituicao.ConsultarInstituicaoPorIdUseCase;
 import io.github.empty7k.alocahub.usecase.instituicao.CriarInstituicaoUseCase;
 import io.github.empty7k.alocahub.usecase.instituicao.ExcluirInstituicaoUseCase;
+import io.github.empty7k.alocahub.usecase.instituicao.ImportarInstituicoesCsvAssincronoUseCase;
 import io.github.empty7k.alocahub.usecase.instituicao.ImportarInstituicoesCsvUseCase;
 import io.github.empty7k.alocahub.usecase.instituicao.ListarErrosImportacaoInstituicaoUseCase;
 import io.github.empty7k.alocahub.usecase.instituicao.ListarInstituicoesUseCase;
@@ -73,6 +74,8 @@ class InstituicaoControllerTest {
     private ExcluirInstituicaoUseCase excluirInstituicaoUseCase;
     @MockitoBean
     private ImportarInstituicoesCsvUseCase importarInstituicoesCsvUseCase;
+    @MockitoBean
+    private ImportarInstituicoesCsvAssincronoUseCase importarInstituicoesCsvAssincronoUseCase;
     @MockitoBean
     private ConsultarImportacaoInstituicaoUseCase consultarImportacaoInstituicaoUseCase;
     @MockitoBean
@@ -183,5 +186,14 @@ class InstituicaoControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[0].numeroLinha").value(2))
                 .andExpect(jsonPath("$.page.totalElements").value(1));
+
+        ImportacaoInstituicaoResponseDTO pendente = new ImportacaoInstituicaoResponseDTO(
+                8, "lote.csv", StatusImportacao.PENDENTE, now, null, null, 0, 0, 0);
+        when(importarInstituicoesCsvAssincronoUseCase.executar(any())).thenReturn(pendente);
+
+        mockMvc.perform(multipart("/instituicoes/importacoes/assincrona").file(file).with(admin()))
+                .andExpect(status().isAccepted())
+                .andExpect(header().string("Location", endsWith("/instituicoes/importacoes/8")))
+                .andExpect(jsonPath("$.status").value("PENDENTE"));
     }
 }

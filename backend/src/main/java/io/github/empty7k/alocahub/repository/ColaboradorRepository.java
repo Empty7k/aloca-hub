@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.List;
 import java.util.UUID;
 
 public interface ColaboradorRepository extends JpaRepository<ColaboradorEntity, UUID> {
@@ -39,4 +40,13 @@ public interface ColaboradorRepository extends JpaRepository<ColaboradorEntity, 
     boolean existsByEmailCorporativoIgnoreCase(String emailCorporativo);
 
     boolean existsByEmailCorporativoIgnoreCaseAndIdNot(String emailCorporativo, UUID id);
+
+    List<ColaboradorEntity> findByStatus(StatusColaborador status);
+
+    long countByStatusNot(StatusColaborador status);
+
+    long countByStatus(StatusColaborador status);
+
+    @Query("SELECT c.senioridade, COUNT(c) FROM ColaboradorEntity c WHERE c.status <> 'INATIVO' GROUP BY c.senioridade")
+    List<Object[]> contarAtivosPorSenioridade();
 }

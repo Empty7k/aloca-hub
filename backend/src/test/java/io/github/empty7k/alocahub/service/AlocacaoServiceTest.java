@@ -20,6 +20,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -51,13 +52,20 @@ class AlocacaoServiceTest {
         ColaboradorEntity colaborador = ColaboradorEntity.builder().id(colabId).status(StatusColaborador.DISPONIVEL).build();
         EmpresaEntity empresa = EmpresaEntity.builder().id(empId).ativa(true).build();
 
+        AlocacaoEntity existente = AlocacaoEntity.builder()
+                .dataInicio(LocalDate.of(2026, 12, 1))
+                .dataFimPrevista(LocalDate.of(2027, 6, 1))
+                .percentualDedicacao(20)
+                .status(StatusAlocacao.ATIVA)
+                .build();
+
         AlocacaoRequestDTO request = new AlocacaoRequestDTO(
                 colabId, empId, "Projeto X", "Backend Dev", 60,
                 LocalDate.of(2026, 12, 1), LocalDate.of(2027, 6, 1), StatusAlocacao.ATIVA, null);
 
         when(colaboradorRepository.findById(colabId)).thenReturn(Optional.of(colaborador));
         when(empresaRepository.findById(empId)).thenReturn(Optional.of(empresa));
-        when(alocacaoRepository.somarPercentualAtivoPorColaborador(colabId)).thenReturn(20);
+        when(alocacaoRepository.findConflitantesPorPeriodo(any(), any(), any())).thenReturn(List.of(existente));
         when(alocacaoRepository.save(any(AlocacaoEntity.class))).thenAnswer(inv -> {
             AlocacaoEntity e = inv.getArgument(0);
             e.setId(UUID.randomUUID());
@@ -72,18 +80,24 @@ class AlocacaoServiceTest {
     }
 
     @Test
-    void deveRejeitarDedicacaoAcimaDe100Porcento() {
+    void deveRejeitarDedicacaoAcimaDe100PorcentoNoPeriodo() {
         UUID colabId = UUID.randomUUID();
         UUID empId = UUID.randomUUID();
         when(colaboradorRepository.findById(colabId))
                 .thenReturn(Optional.of(ColaboradorEntity.builder().id(colabId).status(StatusColaborador.ALOCADO).build()));
         when(empresaRepository.findById(empId))
                 .thenReturn(Optional.of(EmpresaEntity.builder().id(empId).ativa(true).build()));
-        when(alocacaoRepository.somarPercentualAtivoPorColaborador(colabId)).thenReturn(70);
+        AlocacaoEntity existente = AlocacaoEntity.builder()
+                .dataInicio(LocalDate.of(2026, 12, 1))
+                .dataFimPrevista(LocalDate.of(2027, 3, 1))
+                .percentualDedicacao(70)
+                .status(StatusAlocacao.ATIVA)
+                .build();
+        when(alocacaoRepository.findConflitantesPorPeriodo(any(), any(), any())).thenReturn(List.of(existente));
 
         AlocacaoRequestDTO request = new AlocacaoRequestDTO(
                 colabId, empId, "Projeto Y", "Dev", 40,
-                LocalDate.of(2026, 12, 1), null, StatusAlocacao.ATIVA, null);
+                LocalDate.of(2027, 1, 1), LocalDate.of(2027, 5, 1), StatusAlocacao.ATIVA, null);
 
         assertThatThrownBy(() -> alocacaoService.criar(request))
                 .isInstanceOf(RecursoJaExisteException.class)
@@ -91,7 +105,50 @@ class AlocacaoServiceTest {
     }
 
     @Test
-    void deveRejeitarEmpresaInativaEColaboradorInativoEDataInvalida() {
+    void devePermitirPlanejarAlocacaoFuturaSemSobreposicaoEAtivarDepois() {
+        UUID colabId = UUID.randomUUID();
+        UUID empId = UUID.randomUUID();
+        ColaboradorEntity colaborador = ColaboradorEntity.builder().id(colabId).status(StatusColaborador.ALOCADO).build();
+        EmpresaEntity empresa = EmpresaEntity.builder().id(empId).ativa(true).build();
+
+        AlocacaoEntity atual = AlocacaoEntity.builder()
+                .dataInicio(LocalDate.of(2026, 12, 1))
+                .dataFimPrevista(LocalDate.of(2026, 12, 31))
+                .percentualDedicacao(100)
+                .status(StatusAlocacao.ATIVA)
+                .build();
+
+        AlocacaoRequestDTO futura = new AlocacaoRequestDTO(
+                colabId, empId, "Projeto Futuro", "Dev", 100,
+                LocalDate.of(2027, 1, 1), LocalDate.of(2027, 6, 30), StatusAlocacao.PLANEJADA, null);
+
+        when(colaboradorRepository.findById(colabId)).thenReturn(Optional.of(colaborador));
+        when(empresaRepository.findById(empId)).thenReturn(Optional.of(empresa));
+        when(alocacaoRepository.findConflitantesPorPeriodo(any(), any(), any())).thenReturn(List.of(atual));
+        when(alocacaoRepository.save(any(AlocacaoEntity.class))).thenAnswer(inv -> {
+            AlocacaoEntity e = inv.getArgument(0);
+            if (e.getId() == null) {
+                e.setId(UUID.randomUUID());
+            }
+            return e;
+        });
+
+        AlocacaoResponseDTO criada = alocacaoService.criar(futura);
+        assertThat(criada.status()).isEqualTo(StatusAlocacao.PLANEJADA);
+
+        AlocacaoEntity planejada = AlocacaoEntity.builder()
+                .id(criada.id()).colaborador(colaborador).empresa(empresa)
+                .dataInicio(LocalDate.of(2027, 1, 1)).dataFimPrevista(LocalDate.of(2027, 6, 30))
+                .percentualDedicacao(100).status(StatusAlocacao.PLANEJADA).build();
+        when(alocacaoRepository.findById(criada.id())).thenReturn(Optional.of(planejada));
+        when(alocacaoRepository.findConflitantesPorPeriodoExcluindo(any(), any(), any(), any())).thenReturn(List.of());
+
+        AlocacaoResponseDTO ativada = alocacaoService.ativar(criada.id());
+        assertThat(ativada.status()).isEqualTo(StatusAlocacao.ATIVA);
+    }
+
+    @Test
+    void deveRejeitarEmpresaInativaEDataInvalida() {
         UUID colabId = UUID.randomUUID();
         UUID empId = UUID.randomUUID();
         ColaboradorEntity ativo = ColaboradorEntity.builder().id(colabId).status(StatusColaborador.DISPONIVEL).build();

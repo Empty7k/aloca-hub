@@ -30,4 +30,6 @@ public interface EmpresaRepository extends JpaRepository<EmpresaEntity, UUID> {
     boolean existsByCnpj(String cnpj);
 
     boolean existsByCnpjAndIdNot(String cnpj, UUID id);
+
+    long countByAtivaTrue();
 }

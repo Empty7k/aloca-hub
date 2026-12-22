@@ -10,6 +10,7 @@ import io.github.empty7k.alocahub.usecase.instituicao.ConsultarImportacaoInstitu
 import io.github.empty7k.alocahub.usecase.instituicao.ConsultarInstituicaoPorIdUseCase;
 import io.github.empty7k.alocahub.usecase.instituicao.CriarInstituicaoUseCase;
 import io.github.empty7k.alocahub.usecase.instituicao.ExcluirInstituicaoUseCase;
+import io.github.empty7k.alocahub.usecase.instituicao.ImportarInstituicoesCsvAssincronoUseCase;
 import io.github.empty7k.alocahub.usecase.instituicao.ImportarInstituicoesCsvUseCase;
 import io.github.empty7k.alocahub.usecase.instituicao.ListarErrosImportacaoInstituicaoUseCase;
 import io.github.empty7k.alocahub.usecase.instituicao.ListarInstituicoesUseCase;
@@ -50,6 +51,7 @@ public class InstituicaoController {
     private final AtualizarInstituicaoUseCase atualizarInstituicaoUseCase;
     private final ExcluirInstituicaoUseCase excluirInstituicaoUseCase;
     private final ImportarInstituicoesCsvUseCase importarInstituicoesCsvUseCase;
+    private final ImportarInstituicoesCsvAssincronoUseCase importarInstituicoesCsvAssincronoUseCase;
     private final ConsultarImportacaoInstituicaoUseCase consultarImportacaoInstituicaoUseCase;
     private final ListarErrosImportacaoInstituicaoUseCase listarErrosImportacaoInstituicaoUseCase;
 
@@ -105,6 +107,18 @@ public class InstituicaoController {
                 .buildAndExpand(response.id())
                 .toUri();
         return ResponseEntity.created(location).body(response);
+    }
+
+    @PostMapping(path = "/importacoes/assincrona", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Operation(summary = "Agendar importação assíncrona de instituições via CSV")
+    public ResponseEntity<ImportacaoInstituicaoResponseDTO> importarCsvAssincrono(
+            @RequestParam("arquivo") MultipartFile arquivo) {
+        ImportacaoInstituicaoResponseDTO response = importarInstituicoesCsvAssincronoUseCase.executar(arquivo);
+        URI location = ServletUriComponentsBuilder.fromCurrentContextPath()
+                .path("/instituicoes/importacoes/{id}")
+                .buildAndExpand(response.id())
+                .toUri();
+        return ResponseEntity.accepted().location(location).body(response);
     }
 
     @GetMapping("/importacoes/{id}")
