@@ -44,6 +44,8 @@ class ColaboradorServiceTest {
     private CandidatoRepository candidatoRepository;
     @Mock
     private LinguagemRepository linguagemRepository;
+    @Mock
+    private AuditoriaService auditoriaService;
 
     @InjectMocks
     private ColaboradorService colaboradorService;

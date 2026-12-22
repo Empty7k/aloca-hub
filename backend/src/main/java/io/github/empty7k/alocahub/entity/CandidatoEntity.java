@@ -2,6 +2,7 @@ package io.github.empty7k.alocahub.entity;
 
 import io.github.empty7k.alocahub.enums.Senioridade;
 import io.github.empty7k.alocahub.enums.StatusCandidato;
+import io.github.empty7k.alocahub.security.SecurityContextAuditor;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -95,6 +96,12 @@ public class CandidatoEntity {
     @Column(name = "atualizado_em", nullable = false)
     private LocalDateTime atualizadoEm;
 
+    @Column(name = "criado_por", updatable = false)
+    private UUID criadoPor;
+
+    @Column(name = "atualizado_por")
+    private UUID atualizadoPor;
+
     @PrePersist
     void prePersist() {
         LocalDateTime agora = LocalDateTime.now();
@@ -105,10 +112,21 @@ public class CandidatoEntity {
         if (this.status == null) {
             this.status = StatusCandidato.EM_ANALISE;
         }
+        UUID auditor = SecurityContextAuditor.getUsuarioAutenticadoId();
+        if (auditor != null) {
+            if (this.criadoPor == null) {
+                this.criadoPor = auditor;
+            }
+            this.atualizadoPor = auditor;
+        }
     }
 
     @PreUpdate
     void preUpdate() {
         this.atualizadoEm = LocalDateTime.now();
+        UUID auditor = SecurityContextAuditor.getUsuarioAutenticadoId();
+        if (auditor != null) {
+            this.atualizadoPor = auditor;
+        }
     }
 }

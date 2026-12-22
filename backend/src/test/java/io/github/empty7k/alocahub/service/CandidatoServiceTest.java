@@ -43,6 +43,8 @@ class CandidatoServiceTest {
     private InstituicaoRepository instituicaoRepository;
     @Mock
     private LinguagemRepository linguagemRepository;
+    @Mock
+    private AuditoriaService auditoriaService;
 
     @InjectMocks
     private CandidatoService candidatoService;

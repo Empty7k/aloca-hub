@@ -151,7 +151,7 @@ public class SecurityConfig {
                                 .policy("geolocation=(), microphone=(), camera=()")))
                 .addFilterBefore(rateLimitFilter, BearerTokenAuthenticationFilter.class)
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(HttpMethod.POST, "/auth/login").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/auth/login", "/auth/refresh", "/auth/logout").permitAll()
                         .requestMatchers(HttpMethod.GET,
                                 "/actuator/health",
                                 "/actuator/health/**",
@@ -160,8 +160,8 @@ public class SecurityConfig {
                                 "/swagger-ui/**",
                                 "/v3/api-docs/**"
                         ).permitAll()
-                        .requestMatchers("/auth/usuarios/**").hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.GET, "/auth/me").authenticated()
+                        .requestMatchers("/auth/usuarios/**", "/auditoria/**").hasRole("ADMIN")
+                        .requestMatchers("/auth/me", "/auth/me/**").authenticated()
                         .requestMatchers(HttpMethod.GET,
                                 "/cargos/**", "/cursos/**", "/instituicoes/**", "/linguagens/**", "/trilhas/**"
                         ).authenticated()

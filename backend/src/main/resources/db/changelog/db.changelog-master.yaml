@@ -58,3 +58,11 @@ databaseChangeLog:
   - include:
       file: changes/015-criacao-tabela-alocacao.sql
       relativeToChangelogFile: true
+
+  - include:
+      file: changes/016-criacao-tabela-refresh-token.sql
+      relativeToChangelogFile: true
+
+  - include:
+      file: changes/017-auditoria-lgpd-e-rastreabilidade.sql
+      relativeToChangelogFile: true

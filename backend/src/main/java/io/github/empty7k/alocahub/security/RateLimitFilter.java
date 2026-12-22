@@ -52,7 +52,8 @@ public class RateLimitFilter extends OncePerRequestFilter {
             return;
         }
 
-        boolean isLogin = "POST".equalsIgnoreCase(request.getMethod()) && "/auth/login".equals(path);
+        boolean isLogin = "POST".equalsIgnoreCase(request.getMethod())
+                && ("/auth/login".equals(path) || "/auth/refresh".equals(path));
         String bucket = isLogin ? "login" : "api";
         int limit = isLogin ? loginRequestsPerMinute : apiRequestsPerMinute;
         String key = extrairIp(request) + ":" + bucket;

@@ -26,6 +26,8 @@ class EmpresaServiceTest {
 
     @Mock
     private EmpresaRepository empresaRepository;
+    @Mock
+    private AuditoriaService auditoriaService;
 
     @InjectMocks
     private EmpresaService empresaService;

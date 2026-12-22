@@ -3,6 +3,7 @@ package io.github.empty7k.alocahub.service;
 import io.github.empty7k.alocahub.dto.empresa.EmpresaRequestDTO;
 import io.github.empty7k.alocahub.dto.empresa.EmpresaResponseDTO;
 import io.github.empty7k.alocahub.entity.EmpresaEntity;
+import io.github.empty7k.alocahub.enums.AcaoAuditoria;
 import io.github.empty7k.alocahub.exception.RecursoJaExisteException;
 import io.github.empty7k.alocahub.exception.RecursoNaoEncontradoException;
 import io.github.empty7k.alocahub.exception.RequisicaoInvalidaException;
@@ -24,6 +25,7 @@ import java.util.UUID;
 public class EmpresaService {
 
     private final EmpresaRepository empresaRepository;
+    private final AuditoriaService auditoriaService;
 
     public EmpresaResponseDTO criar(EmpresaRequestDTO request) {
         String cnpj = sanitizarEValidarCnpj(request.cnpj());
@@ -42,7 +44,9 @@ public class EmpresaService {
                 .ativa(request.ativa() == null || request.ativa())
                 .build();
 
-        return EmpresaMapper.toResponseDTO(empresaRepository.save(empresa));
+        EmpresaEntity salva = empresaRepository.save(empresa);
+        auditoriaService.registrar(AcaoAuditoria.CRIAR, "EMPRESA", salva.getId().toString(), "Empresa cadastrada.");
+        return EmpresaMapper.toResponseDTO(salva);
     }
 
     @Transactional(readOnly = true)
@@ -83,12 +87,15 @@ public class EmpresaService {
             empresa.setAtiva(request.ativa());
         }
 
-        return EmpresaMapper.toResponseDTO(empresaRepository.save(empresa));
+        EmpresaEntity salva = empresaRepository.save(empresa);
+        auditoriaService.registrar(AcaoAuditoria.ATUALIZAR, "EMPRESA", id.toString(), "Empresa atualizada.");
+        return EmpresaMapper.toResponseDTO(salva);
     }
 
     public void excluir(UUID id) {
         EmpresaEntity empresa = buscarEntidadePorId(id);
         empresaRepository.delete(empresa);
+        auditoriaService.registrar(AcaoAuditoria.EXCLUIR, "EMPRESA", id.toString(), "Empresa excluída logicamente.");
     }
 
     private String sanitizarEValidarCnpj(String cnpj) {

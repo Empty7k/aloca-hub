@@ -7,6 +7,7 @@ import io.github.empty7k.alocahub.entity.CargoEntity;
 import io.github.empty7k.alocahub.entity.ColaboradorEntity;
 import io.github.empty7k.alocahub.entity.LinguagemEntity;
 import io.github.empty7k.alocahub.entity.TrilhaEntity;
+import io.github.empty7k.alocahub.enums.AcaoAuditoria;
 import io.github.empty7k.alocahub.enums.StatusCandidato;
 import io.github.empty7k.alocahub.enums.StatusColaborador;
 import io.github.empty7k.alocahub.exception.RecursoJaExisteException;
@@ -38,6 +39,7 @@ public class ColaboradorService {
     private final TrilhaRepository trilhaRepository;
     private final CandidatoRepository candidatoRepository;
     private final LinguagemRepository linguagemRepository;
+    private final AuditoriaService auditoriaService;
 
     public ColaboradorResponseDTO criar(ColaboradorRequestDTO request) {
         String email = request.emailCorporativo().strip().toLowerCase(Locale.ROOT);
@@ -62,7 +64,10 @@ public class ColaboradorService {
                 .linguagens(buscarLinguagens(request.linguagemIds()))
                 .build();
 
-        return ColaboradorMapper.toResponseDTO(colaboradorRepository.save(colaborador));
+        ColaboradorEntity salvo = colaboradorRepository.save(colaborador);
+        auditoriaService.registrar(AcaoAuditoria.CRIAR, "COLABORADOR", salvo.getId().toString(),
+                "Colaborador cadastrado (status=" + salvo.getStatus().name() + ")");
+        return ColaboradorMapper.toResponseDTO(salvo);
     }
 
     @Transactional(readOnly = true)
@@ -113,12 +118,17 @@ public class ColaboradorService {
         colaborador.setDataAdmissao(request.dataAdmissao());
         colaborador.setLinguagens(buscarLinguagens(request.linguagemIds()));
 
-        return ColaboradorMapper.toResponseDTO(colaboradorRepository.save(colaborador));
+        ColaboradorEntity salvo = colaboradorRepository.save(colaborador);
+        auditoriaService.registrar(AcaoAuditoria.ATUALIZAR, "COLABORADOR", id.toString(),
+                "Colaborador atualizado (status=" + salvo.getStatus().name() + ")");
+        return ColaboradorMapper.toResponseDTO(salvo);
     }
 
     public void excluir(UUID id) {
         ColaboradorEntity colaborador = buscarEntidadePorId(id);
         colaboradorRepository.delete(colaborador);
+        auditoriaService.registrar(AcaoAuditoria.EXCLUIR, "COLABORADOR", id.toString(),
+                "Colaborador excluído logicamente.");
     }
 
     private CargoEntity buscarCargo(Integer cargoId) {
