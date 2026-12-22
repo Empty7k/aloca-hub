@@ -1,5 +1,6 @@
 package io.github.empty7k.alocahub.integration;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -36,6 +37,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Testcontainers(disabledWithoutDocker = true)
 class AlocaHubIntegrationTest {
 
+    private static final String ADMIN_EMAIL = "admin@alocahub.local";
+    private static final String ADMIN_PASSWORD = "AdminTestPassword123!";
+
     @Container
     static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:18-alpine")
             .withDatabaseName("alocahub_test")
@@ -47,6 +51,8 @@ class AlocaHubIntegrationTest {
         registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
         registry.add("spring.datasource.username", POSTGRES::getUsername);
         registry.add("spring.datasource.password", POSTGRES::getPassword);
+        registry.add("security.bootstrap.admin-email", () -> ADMIN_EMAIL);
+        registry.add("security.bootstrap.admin-password", () -> ADMIN_PASSWORD);
     }
 
     @Autowired
@@ -55,14 +61,37 @@ class AlocaHubIntegrationTest {
     @Autowired
     private ObjectMapper objectMapper;
 
+    private String bearerToken;
+
+    @BeforeEach
+    void autenticarAdmin() throws Exception {
+        if (bearerToken != null) {
+            return;
+        }
+        MvcResult result = mockMvc.perform(post("/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + ADMIN_EMAIL + "\",\"senha\":\"" + ADMIN_PASSWORD + "\"}"))
+                .andExpect(status().isOk())
+                .andReturn();
+        bearerToken = "Bearer " + objectMapper.readTree(result.getResponse().getContentAsString())
+                .get("accessToken").asString();
+    }
+
+    @Test
+    void deveExigirAutenticacaoEmRotasProtegidas() throws Exception {
+        mockMvc.perform(get("/cargos"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+    }
+
     @Test
     void deveAplicarMigrationsECargasIniciaisLiquibase() throws Exception {
-        mockMvc.perform(get("/trilhas").param("size", "50"))
+        mockMvc.perform(get("/trilhas").header("Authorization", bearerToken).param("size", "50"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.page.totalElements").value(11))
                 .andExpect(jsonPath("$.content[*].nome", hasItem("Backend")));
 
-        mockMvc.perform(get("/linguagens").param("size", "50"))
+        mockMvc.perform(get("/linguagens").header("Authorization", bearerToken).param("size", "50"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.page.totalElements").value(14))
                 .andExpect(jsonPath("$.content[*].nome", hasItem("Java")));
@@ -71,6 +100,7 @@ class AlocaHubIntegrationTest {
     @Test
     void devePermitirRecriacaoAposSoftDeleteEBloquearDuplicidadeCaseInsensitive() throws Exception {
         MvcResult createResult = mockMvc.perform(post("/cargos")
+                        .header("Authorization", bearerToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"nome\":\"Engenheiro QA Integracao\"}"))
                 .andExpect(status().isCreated())
@@ -81,18 +111,20 @@ class AlocaHubIntegrationTest {
         int id = created.get("id").asInt();
 
         mockMvc.perform(post("/cargos")
+                        .header("Authorization", bearerToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"nome\":\"engenheiro qa integracao\"}"))
                 .andExpect(status().isConflict())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
 
-        mockMvc.perform(delete("/cargos/{id}", id))
+        mockMvc.perform(delete("/cargos/{id}", id).header("Authorization", bearerToken))
                 .andExpect(status().isNoContent());
 
-        mockMvc.perform(get("/cargos/{id}", id))
+        mockMvc.perform(get("/cargos/{id}", id).header("Authorization", bearerToken))
                 .andExpect(status().isNotFound());
 
         mockMvc.perform(post("/cargos")
+                        .header("Authorization", bearerToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"nome\":\"Engenheiro QA Integracao\"}"))
                 .andExpect(status().isCreated());
@@ -100,50 +132,52 @@ class AlocaHubIntegrationTest {
 
     @Test
     void deveExecutarCrudComFiltroPorNomeEmCursosTrilhasEInstituicoes() throws Exception {
-        // Cursos
         MvcResult cursoResult = mockMvc.perform(post("/cursos")
+                        .header("Authorization", bearerToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"nome\":\"Curso Integracao Test\"}"))
                 .andExpect(status().isCreated())
                 .andReturn();
         int cursoId = objectMapper.readTree(cursoResult.getResponse().getContentAsString()).get("id").asInt();
 
-        mockMvc.perform(get("/cursos").param("nome", "integracao test"))
+        mockMvc.perform(get("/cursos").header("Authorization", bearerToken).param("nome", "integracao test"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[*].id", hasItem(cursoId)));
 
         mockMvc.perform(put("/cursos/{id}", cursoId)
+                        .header("Authorization", bearerToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"nome\":\"Curso Integracao Atualizado\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.nome").value("Curso Integracao Atualizado"));
 
-        mockMvc.perform(delete("/cursos/{id}", cursoId))
+        mockMvc.perform(delete("/cursos/{id}", cursoId).header("Authorization", bearerToken))
                 .andExpect(status().isNoContent());
 
-        // Trilhas
         MvcResult trilhaResult = mockMvc.perform(post("/trilhas")
+                        .header("Authorization", bearerToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"nome\":\"TrilhaIT\",\"descricao\":\"Trilha de Integracao\"}"))
                 .andExpect(status().isCreated())
                 .andReturn();
         int trilhaId = objectMapper.readTree(trilhaResult.getResponse().getContentAsString()).get("id").asInt();
 
-        mockMvc.perform(get("/trilhas").param("nome", "trilhait"))
+        mockMvc.perform(get("/trilhas").header("Authorization", bearerToken).param("nome", "trilhait"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[*].id", hasItem(trilhaId)));
 
         mockMvc.perform(put("/trilhas/{id}", trilhaId)
+                        .header("Authorization", bearerToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"nome\":\"TrilhaIT2\",\"descricao\":\"Trilha Atualizada\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.nome").value("TrilhaIT2"));
 
-        mockMvc.perform(delete("/trilhas/{id}", trilhaId))
+        mockMvc.perform(delete("/trilhas/{id}", trilhaId).header("Authorization", bearerToken))
                 .andExpect(status().isNoContent());
 
-        // Instituições
         MvcResult instResult = mockMvc.perform(post("/instituicoes")
+                        .header("Authorization", bearerToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"nome\":\"Instituicao Integracao\",\"cidade\":\"Curitiba\",\"uf\":\"PR\"}"))
                 .andExpect(status().isCreated())
@@ -151,29 +185,32 @@ class AlocaHubIntegrationTest {
         int instId = objectMapper.readTree(instResult.getResponse().getContentAsString()).get("id").asInt();
 
         mockMvc.perform(post("/instituicoes")
+                        .header("Authorization", bearerToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"nome\":\"instituicao integracao\",\"cidade\":\"curitiba\",\"uf\":\"pr\"}"))
                 .andExpect(status().isConflict())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
 
         mockMvc.perform(post("/instituicoes")
+                        .header("Authorization", bearerToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"nome\":\"Invalida\",\"cidade\":\"Cidade\",\"uf\":\"ZZ\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.errors", hasSize(1)));
 
-        mockMvc.perform(get("/instituicoes").param("nome", "integracao"))
+        mockMvc.perform(get("/instituicoes").header("Authorization", bearerToken).param("nome", "integracao"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[*].id", hasItem(instId)));
 
         mockMvc.perform(put("/instituicoes/{id}", instId)
+                        .header("Authorization", bearerToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"nome\":\"Instituicao Atualizada\",\"cidade\":\"Curitiba\",\"uf\":\"PR\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.nome").value("Instituicao Atualizada"));
 
-        mockMvc.perform(delete("/instituicoes/{id}", instId))
+        mockMvc.perform(delete("/instituicoes/{id}", instId).header("Authorization", bearerToken))
                 .andExpect(status().isNoContent());
     }
 
@@ -189,7 +226,9 @@ class AlocaHubIntegrationTest {
         MockMultipartFile file = new MockMultipartFile(
                 "arquivo", "lote-it.csv", "text/csv", csv.getBytes(StandardCharsets.UTF_8));
 
-        MvcResult importResult = mockMvc.perform(multipart("/instituicoes/importacoes").file(file))
+        MvcResult importResult = mockMvc.perform(multipart("/instituicoes/importacoes")
+                        .file(file)
+                        .header("Authorization", bearerToken))
                 .andExpect(status().isCreated())
                 .andExpect(header().exists("Location"))
                 .andExpect(jsonPath("$.status").value("CONCLUIDA"))
@@ -200,20 +239,20 @@ class AlocaHubIntegrationTest {
 
         int importacaoId = objectMapper.readTree(importResult.getResponse().getContentAsString()).get("id").asInt();
 
-        mockMvc.perform(get("/instituicoes/importacoes/{id}", importacaoId))
+        mockMvc.perform(get("/instituicoes/importacoes/{id}", importacaoId).header("Authorization", bearerToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("CONCLUIDA"))
                 .andExpect(jsonPath("$.totalSucesso").value(2))
                 .andExpect(jsonPath("$.totalErros").value(3));
 
-        mockMvc.perform(get("/instituicoes/importacoes/{id}/erros", importacaoId))
+        mockMvc.perform(get("/instituicoes/importacoes/{id}/erros", importacaoId).header("Authorization", bearerToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.page.totalElements").value(3))
                 .andExpect(jsonPath("$.content[0].numeroLinha").value(4))
                 .andExpect(jsonPath("$.content[1].numeroLinha").value(5))
                 .andExpect(jsonPath("$.content[2].numeroLinha").value(6));
 
-        mockMvc.perform(get("/instituicoes").param("nome", "Alfa CSV"))
+        mockMvc.perform(get("/instituicoes").header("Authorization", bearerToken).param("nome", "Alfa CSV"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[*].nome", hasItem("Universidade Alfa CSV")));
     }
@@ -237,12 +276,13 @@ class AlocaHubIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.app.name").value("AlocaHub API"));
 
-        mockMvc.perform(get("/actuator/env"))
+        mockMvc.perform(get("/actuator/env").header("Authorization", bearerToken))
                 .andExpect(status().isNotFound());
 
         mockMvc.perform(get("/v3/api-docs"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.info.title").value("AlocaHub API"))
+                .andExpect(jsonPath("$.paths", hasKey("/auth/login")))
                 .andExpect(jsonPath("$.paths", hasKey("/cargos")))
                 .andExpect(jsonPath("$.paths", hasKey("/cursos")))
                 .andExpect(jsonPath("$.paths", hasKey("/instituicoes")))

@@ -1,5 +1,6 @@
 package io.github.empty7k.alocahub.controller;
 
+import io.github.empty7k.alocahub.config.SecurityConfig;
 import io.github.empty7k.alocahub.dto.instituicao.ErroImportacaoInstituicaoResponseDTO;
 import io.github.empty7k.alocahub.dto.instituicao.ImportacaoInstituicaoResponseDTO;
 import io.github.empty7k.alocahub.dto.instituicao.InstituicaoRequestDTO;
@@ -19,10 +20,12 @@ import io.github.empty7k.alocahub.usecase.instituicao.ListarInstituicoesUseCase;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.ObjectMapper;
@@ -37,6 +40,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -48,6 +52,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(InstituicaoController.class)
+@Import(SecurityConfig.class)
 class InstituicaoControllerTest {
 
     @Autowired
@@ -73,6 +78,10 @@ class InstituicaoControllerTest {
     @MockitoBean
     private ListarErrosImportacaoInstituicaoUseCase listarErrosImportacaoInstituicaoUseCase;
 
+    private static org.springframework.test.web.servlet.request.RequestPostProcessor admin() {
+        return jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN"));
+    }
+
     @Test
     void deveExecutarCrudCompletoDeInstituicao() throws Exception {
         InstituicaoRequestDTO request = new InstituicaoRequestDTO("USP", "São Paulo", "SP");
@@ -86,34 +95,37 @@ class InstituicaoControllerTest {
         doNothing().when(excluirInstituicaoUseCase).executar(1);
 
         mockMvc.perform(post("/instituicoes")
+                        .with(admin())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isCreated())
                 .andExpect(header().string("Location", endsWith("/instituicoes/1")))
                 .andExpect(jsonPath("$.id").value(1));
 
-        mockMvc.perform(get("/instituicoes/1"))
+        mockMvc.perform(get("/instituicoes/1").with(admin()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.uf").value("SP"));
 
-        mockMvc.perform(get("/instituicoes"))
+        mockMvc.perform(get("/instituicoes").with(admin()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[0].nome").value("USP"))
                 .andExpect(jsonPath("$.page.totalElements").value(1));
 
         mockMvc.perform(put("/instituicoes/1")
+                        .with(admin())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.cidade").value("São Paulo"));
 
-        mockMvc.perform(delete("/instituicoes/1"))
+        mockMvc.perform(delete("/instituicoes/1").with(admin()))
                 .andExpect(status().isNoContent());
     }
 
     @Test
     void deveRejeitarMultiplosCamposInvalidosEUfInvalida() throws Exception {
         mockMvc.perform(post("/instituicoes")
+                        .with(admin())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"nome\":\"\",\"cidade\":\"\",\"uf\":\"ZZ\"}"))
                 .andExpect(status().isBadRequest())
@@ -130,12 +142,13 @@ class InstituicaoControllerTest {
                 .thenThrow(new RecursoNaoEncontradoException("Instituição de ensino não encontrada."));
 
         mockMvc.perform(post("/instituicoes")
+                        .with(admin())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isConflict())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
 
-        mockMvc.perform(get("/instituicoes/99"))
+        mockMvc.perform(get("/instituicoes/99").with(admin()))
                 .andExpect(status().isNotFound())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
     }
@@ -156,17 +169,17 @@ class InstituicaoControllerTest {
                         PageRequest.of(0, 10),
                         1));
 
-        mockMvc.perform(multipart("/instituicoes/importacoes").file(file))
+        mockMvc.perform(multipart("/instituicoes/importacoes").file(file).with(admin()))
                 .andExpect(status().isCreated())
                 .andExpect(header().string("Location", endsWith("/instituicoes/importacoes/7")))
                 .andExpect(jsonPath("$.status").value("CONCLUIDA"))
                 .andExpect(jsonPath("$.totalSucesso").value(1));
 
-        mockMvc.perform(get("/instituicoes/importacoes/7"))
+        mockMvc.perform(get("/instituicoes/importacoes/7").with(admin()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(7));
 
-        mockMvc.perform(get("/instituicoes/importacoes/7/erros"))
+        mockMvc.perform(get("/instituicoes/importacoes/7/erros").with(admin()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[0].numeroLinha").value(2))
                 .andExpect(jsonPath("$.page.totalElements").value(1));

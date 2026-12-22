@@ -7,6 +7,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
@@ -144,11 +145,14 @@ public class GlobalExceptionHandler {
         return criarProblemDetail(HttpStatus.UNAUTHORIZED, "Não autenticado", ex.getMessage());
     }
 
-    @ExceptionHandler(AcessoNegadoException.class)
-    public ResponseEntity<ProblemDetail> tratarAcessoNegado(AcessoNegadoException ex) {
-        log.warn("Acesso negado: {}", ex.getMessage());
+    @ExceptionHandler({AcessoNegadoException.class, AccessDeniedException.class})
+    public ResponseEntity<ProblemDetail> tratarAcessoNegado(RuntimeException ex) {
+        String mensagem = ex instanceof AcessoNegadoException
+                ? ex.getMessage()
+                : "Você não tem permissão para acessar este recurso.";
+        log.warn("Acesso negado: {}", mensagem);
 
-        return criarProblemDetail(HttpStatus.FORBIDDEN, "Acesso negado", ex.getMessage());
+        return criarProblemDetail(HttpStatus.FORBIDDEN, "Acesso negado", mensagem);
     }
 
     @ExceptionHandler(RecursoNaoEncontradoException.class)

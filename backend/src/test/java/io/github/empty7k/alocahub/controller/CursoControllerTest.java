@@ -1,5 +1,6 @@
 package io.github.empty7k.alocahub.controller;
 
+import io.github.empty7k.alocahub.config.SecurityConfig;
 import io.github.empty7k.alocahub.dto.curso.CursoRequestDTO;
 import io.github.empty7k.alocahub.dto.curso.CursoResponseDTO;
 import io.github.empty7k.alocahub.dto.response.CadastroResponseDTO;
@@ -13,9 +14,11 @@ import io.github.empty7k.alocahub.usecase.curso.ListarCursosUseCase;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.ObjectMapper;
@@ -27,6 +30,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -37,6 +41,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(CursoController.class)
+@Import(SecurityConfig.class)
 class CursoControllerTest {
 
     @Autowired
@@ -56,6 +61,10 @@ class CursoControllerTest {
     @MockitoBean
     private ExcluirCursoUseCase excluirCursoUseCase;
 
+    private static org.springframework.test.web.servlet.request.RequestPostProcessor admin() {
+        return jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN"));
+    }
+
     @Test
     void deveExecutarCrudCompletoDeCurso() throws Exception {
         CursoRequestDTO request = new CursoRequestDTO("Ciência da Computação");
@@ -67,28 +76,30 @@ class CursoControllerTest {
         doNothing().when(excluirCursoUseCase).executar(2);
 
         mockMvc.perform(post("/cursos")
+                        .with(admin())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isCreated())
                 .andExpect(header().string("Location", endsWith("/cursos/2")))
                 .andExpect(jsonPath("$.id").value(2));
 
-        mockMvc.perform(get("/cursos/2"))
+        mockMvc.perform(get("/cursos/2").with(admin()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.nome").value("Ciência da Computação"));
 
-        mockMvc.perform(get("/cursos"))
+        mockMvc.perform(get("/cursos").with(admin()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[0].id").value(2))
                 .andExpect(jsonPath("$.page.totalElements").value(1));
 
         mockMvc.perform(put("/cursos/2")
+                        .with(admin())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(2));
 
-        mockMvc.perform(delete("/cursos/2"))
+        mockMvc.perform(delete("/cursos/2").with(admin()))
                 .andExpect(status().isNoContent());
     }
 
@@ -99,6 +110,7 @@ class CursoControllerTest {
         when(buscarCursoPorIdUseCase.executar(99)).thenThrow(new RecursoNaoEncontradoException("Curso de graduação não encontrado."));
 
         mockMvc.perform(post("/cursos")
+                        .with(admin())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"nome\":\"\"}"))
                 .andExpect(status().isBadRequest())
@@ -106,12 +118,13 @@ class CursoControllerTest {
                 .andExpect(jsonPath("$.errors[0].campo").value("nome"));
 
         mockMvc.perform(post("/cursos")
+                        .with(admin())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isConflict())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
 
-        mockMvc.perform(get("/cursos/99"))
+        mockMvc.perform(get("/cursos/99").with(admin()))
                 .andExpect(status().isNotFound())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
     }

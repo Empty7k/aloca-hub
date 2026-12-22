@@ -1,5 +1,6 @@
 package io.github.empty7k.alocahub.controller;
 
+import io.github.empty7k.alocahub.config.SecurityConfig;
 import io.github.empty7k.alocahub.dto.response.CadastroResponseDTO;
 import io.github.empty7k.alocahub.dto.trilha.TrilhaRequestDTO;
 import io.github.empty7k.alocahub.dto.trilha.TrilhaResponseDTO;
@@ -13,9 +14,11 @@ import io.github.empty7k.alocahub.usecase.trilha.ListarTrilhasUseCase;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.ObjectMapper;
@@ -28,6 +31,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -38,6 +42,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(TrilhaController.class)
+@Import(SecurityConfig.class)
 class TrilhaControllerTest {
 
     @Autowired
@@ -57,6 +62,10 @@ class TrilhaControllerTest {
     @MockitoBean
     private ExcluirTrilhaUseCase excluirTrilhaUseCase;
 
+    private static org.springframework.test.web.servlet.request.RequestPostProcessor admin() {
+        return jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN"));
+    }
+
     @Test
     void deveExecutarCrudCompletoDeTrilha() throws Exception {
         TrilhaRequestDTO request = new TrilhaRequestDTO("Backend", "Desenvolvimento Back-end");
@@ -70,28 +79,30 @@ class TrilhaControllerTest {
         doNothing().when(excluirTrilhaUseCase).executar(2);
 
         mockMvc.perform(post("/trilhas")
+                        .with(admin())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isCreated())
                 .andExpect(header().string("Location", endsWith("/trilhas/2")))
                 .andExpect(jsonPath("$.id").value(2));
 
-        mockMvc.perform(get("/trilhas/2"))
+        mockMvc.perform(get("/trilhas/2").with(admin()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.nome").value("Backend"));
 
-        mockMvc.perform(get("/trilhas"))
+        mockMvc.perform(get("/trilhas").with(admin()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[0].nome").value("Backend"))
                 .andExpect(jsonPath("$.page.totalElements").value(1));
 
         mockMvc.perform(put("/trilhas/2")
+                        .with(admin())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.descricao").value("Desenvolvimento Back-end"));
 
-        mockMvc.perform(delete("/trilhas/2"))
+        mockMvc.perform(delete("/trilhas/2").with(admin()))
                 .andExpect(status().isNoContent());
     }
 
@@ -104,6 +115,7 @@ class TrilhaControllerTest {
                 .thenThrow(new RecursoNaoEncontradoException("Trilha de desenvolvimento não encontrada."));
 
         mockMvc.perform(post("/trilhas")
+                        .with(admin())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"nome\":\"\",\"descricao\":\"\"}"))
                 .andExpect(status().isBadRequest())
@@ -111,12 +123,13 @@ class TrilhaControllerTest {
                 .andExpect(jsonPath("$.errors", hasSize(2)));
 
         mockMvc.perform(post("/trilhas")
+                        .with(admin())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isConflict())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
 
-        mockMvc.perform(get("/trilhas/99"))
+        mockMvc.perform(get("/trilhas/99").with(admin()))
                 .andExpect(status().isNotFound())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
     }
