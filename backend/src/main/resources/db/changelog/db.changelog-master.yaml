@@ -42,3 +42,19 @@ databaseChangeLog:
   - include:
       file: changes/011-criacao-tabela-usuario.sql
       relativeToChangelogFile: true
+
+  - include:
+      file: changes/012-criacao-tabela-empresa.sql
+      relativeToChangelogFile: true
+
+  - include:
+      file: changes/013-criacao-tabela-candidato.sql
+      relativeToChangelogFile: true
+
+  - include:
+      file: changes/014-criacao-tabela-colaborador.sql
+      relativeToChangelogFile: true
+
+  - include:
+      file: changes/015-criacao-tabela-alocacao.sql
+      relativeToChangelogFile: true

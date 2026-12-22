@@ -288,6 +288,128 @@ class AlocaHubIntegrationTest {
                 .andExpect(jsonPath("$.paths", hasKey("/instituicoes")))
                 .andExpect(jsonPath("$.paths", hasKey("/instituicoes/importacoes")))
                 .andExpect(jsonPath("$.paths", hasKey("/linguagens")))
-                .andExpect(jsonPath("$.paths", hasKey("/trilhas")));
+                .andExpect(jsonPath("$.paths", hasKey("/trilhas")))
+                .andExpect(jsonPath("$.paths", hasKey("/empresas")))
+                .andExpect(jsonPath("$.paths", hasKey("/candidatos")))
+                .andExpect(jsonPath("$.paths", hasKey("/colaboradores")))
+                .andExpect(jsonPath("$.paths", hasKey("/alocacoes")));
+    }
+
+    @Test
+    void deveExecutarFluxoCompletoDoCoreDoAlocaHub() throws Exception {
+        // 1. Cargo
+        MvcResult cargoRes = mockMvc.perform(post("/cargos")
+                        .header("Authorization", bearerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nome\":\"Engenheiro de Software IT\"}"))
+                .andExpect(status().isCreated())
+                .andReturn();
+        int cargoId = objectMapper.readTree(cargoRes.getResponse().getContentAsString()).get("id").asInt();
+
+        // 2. Empresa
+        MvcResult empresaRes = mockMvc.perform(post("/empresas")
+                        .header("Authorization", bearerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "razaoSocial": "Acme Tecnologia LTDA",
+                                  "nomeFantasia": "Acme Tech",
+                                  "cnpj": "11.222.333/0001-81",
+                                  "emailContato": "contato@acmetech.example",
+                                  "cidade": "São Paulo",
+                                  "uf": "SP"
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String empresaId = objectMapper.readTree(empresaRes.getResponse().getContentAsString()).get("id").asString();
+
+        // 3. Candidato
+        MvcResult candidatoRes = mockMvc.perform(post("/candidatos")
+                        .header("Authorization", bearerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "nome": "Mariana Costa",
+                                  "email": "mariana.it@example.com",
+                                  "senioridade": "SENIOR"
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String candidatoId = objectMapper.readTree(candidatoRes.getResponse().getContentAsString()).get("id").asString();
+
+        // 4. Colaborador (vinculado ao candidato -> candidato vira CONTRATADO)
+        MvcResult colabRes = mockMvc.perform(post("/colaboradores")
+                        .header("Authorization", bearerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "nome": "Mariana Costa",
+                                  "emailCorporativo": "mariana.costa@alocahub.example",
+                                  "cargoId": %d,
+                                  "candidatoOrigemId": "%s",
+                                  "senioridade": "SENIOR",
+                                  "dataAdmissao": "2026-12-01"
+                                }
+                                """.formatted(cargoId, candidatoId)))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String colabId = objectMapper.readTree(colabRes.getResponse().getContentAsString()).get("id").asString();
+
+        mockMvc.perform(get("/candidatos/{id}", candidatoId).header("Authorization", bearerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CONTRATADO"));
+
+        // 5. Alocação (100% -> colaborador vira ALOCADO)
+        MvcResult alocRes = mockMvc.perform(post("/alocacoes")
+                        .header("Authorization", bearerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "colaboradorId": "%s",
+                                  "empresaId": "%s",
+                                  "projeto": "Modernização Core",
+                                  "funcao": "Tech Lead",
+                                  "percentualDedicacao": 100,
+                                  "dataInicio": "2026-12-05"
+                                }
+                                """.formatted(colabId, empresaId)))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String alocId = objectMapper.readTree(alocRes.getResponse().getContentAsString()).get("id").asString();
+
+        mockMvc.perform(get("/colaboradores/{id}", colabId).header("Authorization", bearerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ALOCADO"));
+
+        // 6. Tentar alocar mais 10% -> 409 Conflict
+        mockMvc.perform(post("/alocacoes")
+                        .header("Authorization", bearerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "colaboradorId": "%s",
+                                  "empresaId": "%s",
+                                  "projeto": "Projeto Extra",
+                                  "funcao": "Consultora",
+                                  "percentualDedicacao": 10,
+                                  "dataInicio": "2026-12-10"
+                                }
+                                """.formatted(colabId, empresaId)))
+                .andExpect(status().isConflict());
+
+        // 7. Encerrar alocação -> colaborador volta para DISPONIVEL
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .patch("/alocacoes/{id}/encerrar", alocId)
+                        .header("Authorization", bearerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"dataFimReal\":\"2026-12-20\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ENCERRADA"));
+
+        mockMvc.perform(get("/colaboradores/{id}", colabId).header("Authorization", bearerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("DISPONIVEL"));
     }
 }
