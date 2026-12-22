@@ -65,15 +65,15 @@ public class CandidatoEntity {
     @Column(name = "status", nullable = false, length = 25)
     private StatusCandidato status;
 
-    @ManyToOne(fetch = FetchType.LAZY)
+    @ManyToOne
     @JoinColumn(name = "trilha_id")
     private TrilhaEntity trilha;
 
-    @ManyToOne(fetch = FetchType.LAZY)
+    @ManyToOne
     @JoinColumn(name = "graduacao_curso_id")
     private CursoEntity curso;
 
-    @ManyToOne(fetch = FetchType.LAZY)
+    @ManyToOne
     @JoinColumn(name = "graduacao_instituicao_id")
     private InstituicaoEntity instituicao;
 

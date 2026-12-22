@@ -55,15 +55,15 @@ public class ColaboradorEntity {
     @Column(name = "telefone", length = 20)
     private String telefone;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @ManyToOne(optional = false)
     @JoinColumn(name = "cargo_id", nullable = false)
     private CargoEntity cargo;
 
-    @ManyToOne(fetch = FetchType.LAZY)
+    @ManyToOne
     @JoinColumn(name = "trilha_id")
     private TrilhaEntity trilha;
 
-    @ManyToOne(fetch = FetchType.LAZY)
+    @ManyToOne
     @JoinColumn(name = "candidato_origem_id")
     private CandidatoEntity candidatoOrigem;
 
