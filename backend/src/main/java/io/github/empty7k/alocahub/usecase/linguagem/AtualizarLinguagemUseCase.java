@@ -16,7 +16,6 @@ public class AtualizarLinguagemUseCase {
 
     public LinguagemResponseDTO executar(Integer id, LinguagemRequestDTO request) {
         LinguagemEntity linguagemAtualizada = linguagemService.atualizar(id, LinguagemMapper.toEntity(request));
-
-        return LinguagemMapper.toLinguagemResponseDTO(linguagemAtualizada);
+        return LinguagemMapper.toResponseDTO(linguagemAtualizada);
     }
 }

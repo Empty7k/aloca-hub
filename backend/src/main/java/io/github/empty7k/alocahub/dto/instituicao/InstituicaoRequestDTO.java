@@ -14,7 +14,10 @@ public record InstituicaoRequestDTO(
         String cidade,
 
         @NotBlank(message = "A UF é obrigatória")
-        @Pattern(regexp = "[A-Za-z]{2}", message = "A UF deve ter exatamente duas letras")
+        @Pattern(
+                regexp = "(?i)^(AC|AL|AP|AM|BA|CE|DF|ES|GO|MA|MT|MS|MG|PA|PB|PR|PE|PI|RJ|RN|RS|RO|RR|SC|SP|SE|TO)$",
+                message = "A UF deve ser uma sigla estadual brasileira válida"
+        )
         String uf
 ) {
 }

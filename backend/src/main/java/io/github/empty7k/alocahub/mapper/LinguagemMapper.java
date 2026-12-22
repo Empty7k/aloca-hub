@@ -6,13 +6,19 @@ import io.github.empty7k.alocahub.entity.LinguagemEntity;
 
 public final class LinguagemMapper {
 
+    private LinguagemMapper() {
+    }
+
     public static LinguagemEntity toEntity(LinguagemRequestDTO request) {
         return LinguagemEntity.builder()
-                .nome(request.nome())
+                .nome(request.nome().strip())
                 .build();
     }
 
-    public static LinguagemResponseDTO toLinguagemResponseDTO(LinguagemEntity linguagem) {
-        return new LinguagemResponseDTO(linguagem.getId(), linguagem.getNome());
+    public static LinguagemResponseDTO toResponseDTO(LinguagemEntity linguagem) {
+        return new LinguagemResponseDTO(
+                linguagem.getId(),
+                linguagem.getNome()
+        );
     }
 }

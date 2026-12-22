@@ -12,11 +12,11 @@ public final class InstituicaoMapper {
     }
 
     public static InstituicaoEntity toEntity(InstituicaoRequestDTO request) {
-        InstituicaoEntity instituicao = new InstituicaoEntity();
-        instituicao.setNome(request.nome().strip());
-        instituicao.setCidade(request.cidade().strip());
-        instituicao.setUf(request.uf().toUpperCase(Locale.ROOT));
-        return instituicao;
+        return InstituicaoEntity.builder()
+                .nome(request.nome().strip())
+                .cidade(request.cidade().strip())
+                .uf(request.uf().strip().toUpperCase(Locale.ROOT))
+                .build();
     }
 
     public static InstituicaoResponseDTO toResponseDTO(InstituicaoEntity instituicao) {

@@ -1,47 +1,74 @@
 # AlocaHub
 
-AlocaHub é uma API para organizar o recrutamento e a alocação de profissionais. O objetivo do produto é reunir o cadastro de candidatos, colaboradores e empresas e acompanhar os vínculos entre profissionais e empresas.
+AlocaHub é uma API para organizar o recrutamento e a alocação de profissionais de TI. Ela reúne autenticação JWT com controle de acesso por perfil (RBAC), catálogos auxiliares (com importação CSV) e o núcleo de negócio (**empresas**, **candidatos**, **colaboradores** e **alocações**).
 
 ## O que está disponível
 
-A versão atual implementa os catálogos usados nesses fluxos. Os módulos de candidatos, colaboradores, empresas e alocações fazem parte do escopo do produto.
+### Autenticação e segurança
+
+| Rota | Acesso | Operações |
+| --- | --- | --- |
+| `POST /auth/login` | Público | Autentica usuário e retorna token JWT (`Bearer`) |
+| `GET /auth/me` | Autenticado | Retorna o perfil do usuário autenticado |
+| `POST /auth/usuarios` | `ADMIN` | Cadastra novos usuários (`ADMIN`, `RECRUTADOR`, `GESTOR`, `VISUALIZADOR`) |
+
+A API usa Spring Security + OAuth2 Resource Server (JWT HS256), BCrypt, CORS configurável, cabeçalhos de segurança HTTP (`X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`) e *rate limiting* por IP.
+
+### Domínio principal (Core)
+
+| Módulo | Rota | Operações |
+| --- | --- | --- |
+| Empresas | `/empresas` | CRUD completo com UUID, validação real de CNPJ, filtro por nome e exclusão lógica |
+| Candidatos | `/candidatos` | CRUD completo com UUID, vínculo com trilha/curso/instituição/linguagens, filtro por nome/status e exclusão lógica |
+| Colaboradores | `/colaboradores` | CRUD completo com UUID, cargo/trilha/linguagens, conversão automática de candidato para `CONTRATADO` e exclusão lógica |
+| Alocações | `/alocacoes` | CRUD completo, controle de dedicação total ≤ 100%, sincronização automática de status do colaborador (`ALOCADO`/`DISPONIVEL`) e `PATCH /alocacoes/{id}/encerrar` |
+
+### Catálogos auxiliares
 
 | Catálogo | Rota | Operações disponíveis |
 | --- | --- | --- |
-| Cargos | `/cargos` | Cadastro, consulta por ID, listagem paginada, atualização e exclusão lógica |
-| Cursos | `/cursos` | Cadastro e consulta por ID |
-| Instituições de ensino | `/instituicoes` | Cadastro, consulta por ID e atualização |
-| Linguagens de programação | `/linguagens` | Cadastro, consulta por ID, listagem paginada, atualização e exclusão lógica |
-| Trilhas de desenvolvimento | `/trilhas` | Cadastro, consulta por ID e atualização |
+| Cargos | `/cargos` | Cadastro (`Location`), consulta por ID, listagem paginada com filtro por nome (`PagedModel`), atualização e exclusão lógica |
+| Cursos | `/cursos` | Cadastro (`Location`), consulta por ID, listagem paginada com filtro por nome (`PagedModel`), atualização e exclusão lógica |
+| Instituições de ensino | `/instituicoes` | Cadastro (`Location`), consulta por ID, listagem paginada com filtro por nome (`PagedModel`), atualização, exclusão lógica e importação CSV (`/instituicoes/importacoes`, consulta e erros paginados) |
+| Linguagens de programação | `/linguagens` | Cadastro (`Location`), consulta por ID, listagem paginada com filtro por nome (`PagedModel`), atualização e exclusão lógica |
+| Trilhas de desenvolvimento | `/trilhas` | Cadastro (`Location`), consulta por ID, listagem paginada com filtro por nome (`PagedModel`), atualização e exclusão lógica |
 
-O Liquibase aplica as migrações e as cargas iniciais de trilhas e linguagens. O banco também inclui as tabelas de controle e de erros por linha para o fluxo de importação de instituições.
+Os erros HTTP seguem o padrão RFC 9457 (`ProblemDetail` / `application/problem+json`). O Liquibase aplica as migrações `001`–`015`, índices únicos parciais *case-insensitive* para soft delete e as cargas iniciais de trilhas e linguagens.
 
 ## Desenvolvimento local
 
-O back-end usa Java 21, Spring Boot 4, Spring Data JPA, PostgreSQL e Liquibase. Para executar localmente, tenha Java 21 e Docker Compose disponíveis.
+O back-end usa Java 21, Spring Boot 4, Spring Security (JWT), Spring Data JPA, PostgreSQL 18 e Liquibase.
 
-1. Na pasta `backend`, copie `.env.example` para `.env` e preencha os valores de banco, usuário e senha. Use valores correspondentes nas variáveis `POSTGRES_*` e `DB_*`.
+1. Na pasta `backend`, copie `.env.example` para `.env` e preencha banco, usuário, senha, `JWT_SECRET` (mínimo 32 caracteres) e, opcionalmente, `ADMIN_BOOTSTRAP_EMAIL` / `ADMIN_BOOTSTRAP_PASSWORD` para criar o primeiro administrador.
 
    ```bash
    cd backend
    cp .env.example .env
    ```
 
-2. Inicie o PostgreSQL e aguarde o banco aceitar conexões. Em seguida, execute a API com o Maven Wrapper.
+2. Inicie o PostgreSQL (exposto apenas em `127.0.0.1:5432`) e execute a API:
 
    ```bash
    docker compose up -d postgres
    bash ./mvnw spring-boot:run
    ```
 
-3. Confirme que a API está executando com uma consulta ao catálogo de linguagens.
+3. Obtenha um token JWT em `POST /auth/login` e envie `Authorization: Bearer <token>` nas rotas protegidas.
 
-   ```bash
-   curl --fail http://localhost:8080/linguagens
-   ```
+## Documentação e observabilidade
 
-## Organização do back-end
+- **Swagger UI (suporta Bearer JWT):** `http://localhost:8080/swagger-ui.html`
+- **Especificação OpenAPI (JSON):** `http://localhost:8080/v3/api-docs`
+- **Health check e probes:** `/actuator/health`, `/actuator/health/liveness`, `/actuator/health/readiness`
+- **Informações da aplicação:** `/actuator/info`
 
-A API separa o contrato HTTP, os casos de uso, as regras de negócio e a persistência no fluxo `controller → usecase → service → repository`. Os DTOs definem os dados de entrada e saída. As migrações ficam em `backend/src/main/resources/db/changelog`.
+## Testes
+
+```bash
+cd backend
+bash ./mvnw test
+```
+
+O teste `AlocaHubIntegrationTest` utiliza **Testcontainers** (`postgres:18-alpine`) automaticamente quando o Docker está disponível (e no CI em `.github/workflows/ci.yml`), validando as migrações `001`–`015`, autenticação JWT, soft delete, importação CSV, Actuator, OpenAPI e o fluxo ponta a ponta do core.
 
 Mantido por **David Alex**.

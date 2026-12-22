@@ -1,7 +1,5 @@
 package io.github.empty7k.alocahub.entity;
 
-import java.time.LocalDateTime;
-
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -13,9 +11,12 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.SoftDelete;
+import org.hibernate.annotations.SoftDeleteType;
 
 @Entity
 @Table(name = "trilha_desenvolvimento")
+@SoftDelete(strategy = SoftDeleteType.TIMESTAMP, columnName = "data_exclusao")
 @Getter
 @Setter
 @NoArgsConstructor
@@ -28,12 +29,9 @@ public class TrilhaEntity {
     @Column(name = "trilha_id")
     private Integer id;
 
-    @Column(name = "nome", nullable = false, unique = true, length = 20)
+    @Column(name = "nome", nullable = false, length = 20)
     private String nome;
 
     @Column(name = "descricao", nullable = false, length = 50)
     private String descricao;
-
-    @Column(name = "data_exclusao")
-    private LocalDateTime dataExclusao;
 }

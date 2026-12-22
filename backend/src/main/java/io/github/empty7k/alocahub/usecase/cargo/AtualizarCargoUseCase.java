@@ -15,8 +15,7 @@ public class AtualizarCargoUseCase {
     private final CargoService cargoService;
 
     public CargoResponseDTO executar(Integer id, CargoRequestDTO request) {
-        CargoEntity cargo = cargoService.atualizar(id, request.nome());
-
+        CargoEntity cargo = cargoService.atualizar(id, CargoMapper.toEntity(request));
         return CargoMapper.toResponseDTO(cargo);
     }
 }

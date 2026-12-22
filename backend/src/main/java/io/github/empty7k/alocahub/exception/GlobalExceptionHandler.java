@@ -1,157 +1,197 @@
-
 package io.github.empty7k.alocahub.exception;
 
-import io.github.empty7k.alocahub.dto.response.ErrorResponseDTO;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.time.OffsetDateTime;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 @Slf4j
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
-    /**
-     * Cria a resposta de erro com o código HTTP, descrição,
-     * mensagem e a data e hora da ocorrência.
-     */
-    private ResponseEntity<ErrorResponseDTO> criarResposta(HttpStatus status, String mensagem) {
-
-        ErrorResponseDTO erro = new ErrorResponseDTO(
-                status.value(),
-                status.getReasonPhrase(),
-                mensagem,
-                OffsetDateTime.now()
-        );
-
-        return ResponseEntity.status(status).body(erro);
+    private ResponseEntity<ProblemDetail> criarProblemDetail(HttpStatus status, String title, String detail) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
+        problem.setTitle(title);
+        problem.setProperty("timestamp", OffsetDateTime.now());
+        return ResponseEntity.status(status)
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .body(problem);
     }
 
-    /**
-     * Trata erros de validação dos campos recebidos na requisição,
-     * identificados pelas anotações do Bean Validation, acionadas pelo @Valid.
-     * Recupera o primeiro erro encontrado e utiliza sua mensagem como resposta.
-     * Caso não exista uma mensagem ou nenhum erro seja encontrado,
-     * utiliza uma mensagem padrão.
-     * Registra a ocorrência no log como WARN.
-     * Retorna 400 Bad Request
-     */
     @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<ErrorResponseDTO> tratarValidacao(MethodArgumentNotValidException ex) {
-
-        String mensagem = ex.getBindingResult()
+    public ResponseEntity<ProblemDetail> tratarValidacao(MethodArgumentNotValidException ex) {
+        List<Map<String, String>> erros = ex.getBindingResult()
                 .getFieldErrors()
                 .stream()
-                .findFirst()
-                .map(error -> Objects.requireNonNullElse(
-                        error.getDefaultMessage(),
-                        "Existe um campo inválido na requisição."
-                ))
-                .orElse("Existe um campo inválido na requisição.");
+                .sorted(Comparator
+                        .comparing(FieldError::getField)
+                        .thenComparing(e -> Objects.requireNonNullElse(e.getDefaultMessage(), "")))
+                .map(error -> {
+                    Map<String, String> item = new LinkedHashMap<>();
+                    item.put("campo", error.getField());
+                    item.put("mensagem", Objects.requireNonNullElse(
+                            error.getDefaultMessage(),
+                            "Valor inválido."
+                    ));
+                    return item;
+                })
+                .toList();
 
-        log.warn("Falha de validação: {}", mensagem);
+        log.warn("Falha de validação: {} campo(s) inválido(s)", erros.size());
 
-        return criarResposta(HttpStatus.BAD_REQUEST, mensagem);
+        ResponseEntity<ProblemDetail> response = criarProblemDetail(
+                HttpStatus.BAD_REQUEST,
+                "Erro de validação",
+                "Um ou mais campos estão inválidos."
+        );
+        if (response.getBody() != null) {
+            response.getBody().setProperty("errors", erros);
+        }
+        return response;
     }
 
-    // Retorna 400 Bad Request
-    @ExceptionHandler(HttpMessageNotReadableException.class)
-    public ResponseEntity<ErrorResponseDTO> tratarRequisicaoInvalida(HttpMessageNotReadableException ex) {
+    @ExceptionHandler(HandlerMethodValidationException.class)
+    public ResponseEntity<ProblemDetail> tratarValidacaoMetodo(HandlerMethodValidationException ex) {
+        String detail = ex.getParameterValidationResults().stream()
+                .flatMap(result -> result.getResolvableErrors().stream())
+                .map(error -> error.getDefaultMessage())
+                .filter(Objects::nonNull)
+                .findFirst()
+                .orElse("Um ou mais parâmetros informados são inválidos.");
 
+        log.warn("Parâmetro inválido na requisição: {}", detail);
+
+        return criarProblemDetail(HttpStatus.BAD_REQUEST, "Parâmetro inválido", detail);
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ProblemDetail> tratarTipoParametroInvalido(MethodArgumentTypeMismatchException ex) {
+        log.warn("Tipo de parâmetro inválido na requisição: {}", ex.getName());
+
+        return criarProblemDetail(
+                HttpStatus.BAD_REQUEST,
+                "Parâmetro inválido",
+                "Um ou mais parâmetros informados são inválidos."
+        );
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ProblemDetail> tratarRequisicaoInvalida(HttpMessageNotReadableException ex) {
         log.warn("Requisição com corpo inválido");
 
-        return criarResposta(
+        return criarProblemDetail(
                 HttpStatus.BAD_REQUEST,
+                "Requisição inválida",
                 "O corpo da requisição é inválido."
         );
     }
 
-    // Retorna 401 Unauthorized
-    @ExceptionHandler(AutenticacaoException.class)
-    public ResponseEntity<ErrorResponseDTO> tratarAutenticacao(AutenticacaoException ex) {
+    @ExceptionHandler(RequisicaoInvalidaException.class)
+    public ResponseEntity<ProblemDetail> tratarRequisicaoInvalidaRegra(RequisicaoInvalidaException ex) {
+        log.warn("Requisição inválida: {}", ex.getMessage());
 
-        log.warn("Falha de autenticação: {}", ex.getMessage());
-
-        return criarResposta(HttpStatus.UNAUTHORIZED, ex.getMessage());
+        return criarProblemDetail(HttpStatus.BAD_REQUEST, "Requisição inválida", ex.getMessage());
     }
 
-    // Retorna 403 Forbidden
-    @ExceptionHandler(AcessoNegadoException.class)
-    public ResponseEntity<ErrorResponseDTO> tratarAcessoNegado(AcessoNegadoException ex) {
+    @ExceptionHandler({
+            MissingServletRequestPartException.class,
+            MissingServletRequestParameterException.class
+    })
+    public ResponseEntity<ProblemDetail> tratarParametroAusente(Exception ex) {
+        log.warn("Parâmetro ou arquivo obrigatório ausente: {}", ex.getMessage());
 
-        log.warn("Acesso negado: {}", ex.getMessage());
-
-        return criarResposta(HttpStatus.FORBIDDEN, ex.getMessage());
-    }
-
-    // Retorna 404 Not Found
-    @ExceptionHandler(RecursoNaoEncontradoException.class)
-    public ResponseEntity<ErrorResponseDTO> tratarRecursoNaoEncontrado(RecursoNaoEncontradoException ex) {
-
-        log.warn("Recurso não encontrado: {}", ex.getMessage());
-
-        return criarResposta(HttpStatus.NOT_FOUND, ex.getMessage());
-    }
-
-    // Retorna 409 Conflict
-    @ExceptionHandler(RecursoJaExisteException.class)
-    public ResponseEntity<ErrorResponseDTO> tratarRecursoJaExiste(RecursoJaExisteException ex) {
-
-        log.warn("Conflito de recurso: {}", ex.getMessage());
-
-        return criarResposta(HttpStatus.CONFLICT, ex.getMessage());
-    }
-
-    /**
-     * Trata exceções inesperadas, registra os detalhes no log interno
-     * como ERROR, incluindo o stack trace, sem expor informações internas
-     * na resposta enviada ao cliente.
-     * Retorna 500 Internal Server Error
-     */
-    @ExceptionHandler(Exception.class)
-    public ResponseEntity<ErrorResponseDTO> tratarErroInterno(Exception ex) {
-
-        log.error("Erro inesperado na aplicação: {}", ex.getMessage(), ex);
-
-        return criarResposta(
-                HttpStatus.INTERNAL_SERVER_ERROR,
-                "Ocorreu um erro interno inesperado."
+        return criarProblemDetail(
+                HttpStatus.BAD_REQUEST,
+                "Requisição inválida",
+                "Parâmetro ou arquivo obrigatório não informado."
         );
     }
 
-    // Retorna 409 Conflict
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ProblemDetail> tratarUploadExcedido(MaxUploadSizeExceededException ex) {
+        log.warn("Upload excede o tamanho máximo permitido");
+
+        return criarProblemDetail(
+                HttpStatus.CONTENT_TOO_LARGE,
+                "Arquivo excede o limite permitido",
+                "O tamanho do arquivo enviado excede o limite máximo permitido."
+        );
+    }
+
+    @ExceptionHandler(AutenticacaoException.class)
+    public ResponseEntity<ProblemDetail> tratarAutenticacao(AutenticacaoException ex) {
+        log.warn("Falha de autenticação: {}", ex.getMessage());
+
+        return criarProblemDetail(HttpStatus.UNAUTHORIZED, "Não autenticado", ex.getMessage());
+    }
+
+    @ExceptionHandler({AcessoNegadoException.class, AccessDeniedException.class})
+    public ResponseEntity<ProblemDetail> tratarAcessoNegado(RuntimeException ex) {
+        String mensagem = ex instanceof AcessoNegadoException
+                ? ex.getMessage()
+                : "Você não tem permissão para acessar este recurso.";
+        log.warn("Acesso negado: {}", mensagem);
+
+        return criarProblemDetail(HttpStatus.FORBIDDEN, "Acesso negado", mensagem);
+    }
+
+    @ExceptionHandler({RecursoNaoEncontradoException.class, NoResourceFoundException.class})
+    public ResponseEntity<ProblemDetail> tratarRecursoNaoEncontrado(Exception ex) {
+        String mensagem = ex instanceof RecursoNaoEncontradoException
+                ? ex.getMessage()
+                : "Recurso não encontrado.";
+        log.warn("Recurso não encontrado: {}", mensagem);
+
+        return criarProblemDetail(HttpStatus.NOT_FOUND, "Recurso não encontrado", mensagem);
+    }
+
+    @ExceptionHandler(RecursoJaExisteException.class)
+    public ResponseEntity<ProblemDetail> tratarRecursoJaExiste(RecursoJaExisteException ex) {
+        log.warn("Conflito de recurso: {}", ex.getMessage());
+
+        return criarProblemDetail(HttpStatus.CONFLICT, "Conflito de recurso", ex.getMessage());
+    }
+
     @ExceptionHandler(DataIntegrityViolationException.class)
-    public ResponseEntity<ErrorResponseDTO> tratarConflitoDeIntegridade(DataIntegrityViolationException ex) {
+    public ResponseEntity<ProblemDetail> tratarConflitoDeIntegridade(DataIntegrityViolationException ex) {
+        log.warn("Violação da integridade dos dados: {}", ex.getMostSpecificCause().getMessage());
 
-        log.warn("Violação da integridade dos dados: {}", ex.getMessage());
-
-        return criarResposta(
+        return criarProblemDetail(
                 HttpStatus.CONFLICT,
+                "Conflito de integridade",
                 "A operação viola uma restrição de integridade dos dados."
         );
     }
 
-    // Retorna 400 Bad Request
-    @ExceptionHandler({
-            MethodArgumentTypeMismatchException.class,
-            HandlerMethodValidationException.class
-    })
-    public ResponseEntity<ErrorResponseDTO> tratarParametroInvalido(Exception ex) {
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<ProblemDetail> tratarErroInterno(Exception ex) {
+        log.error("Erro inesperado na aplicação: {}", ex.getMessage(), ex);
 
-        log.warn("Parâmetro inválido na requisição: {}", ex.getMessage());
-
-        return criarResposta(
-                HttpStatus.BAD_REQUEST,
-                "Um ou mais parâmetros informados são inválidos."
+        return criarProblemDetail(
+                HttpStatus.INTERNAL_SERVER_ERROR,
+                "Erro interno do servidor",
+                "Ocorreu um erro interno inesperado."
         );
     }
 }

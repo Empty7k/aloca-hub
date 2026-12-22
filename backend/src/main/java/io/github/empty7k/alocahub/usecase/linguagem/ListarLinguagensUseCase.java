@@ -15,9 +15,8 @@ public class ListarLinguagensUseCase {
 
     private final LinguagemService linguagemService;
 
-    public Page<LinguagemResponseDTO> executar(Pageable pageable) {
-        Page<LinguagemEntity> linguagens = linguagemService.listar(pageable);
-
-        return linguagens.map(LinguagemMapper::toLinguagemResponseDTO);
+    public Page<LinguagemResponseDTO> executar(String nome, Pageable pageable) {
+        Page<LinguagemEntity> linguagens = linguagemService.listar(nome, pageable);
+        return linguagens.map(LinguagemMapper::toResponseDTO);
     }
 }

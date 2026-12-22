@@ -14,8 +14,7 @@ public class BuscarLinguagemPorIdUseCase {
     private final LinguagemService linguagemService;
 
     public LinguagemResponseDTO executar(Integer id) {
-        LinguagemEntity linguagemEncontrada =  linguagemService.buscarPorId(id);
-
-        return LinguagemMapper.toLinguagemResponseDTO(linguagemEncontrada);
+        LinguagemEntity linguagemEncontrada = linguagemService.buscarPorId(id);
+        return LinguagemMapper.toResponseDTO(linguagemEncontrada);
     }
 }
