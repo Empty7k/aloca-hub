@@ -175,19 +175,24 @@ public class SecurityConfig {
                                 "/cargos/**", "/cursos/**", "/instituicoes/**", "/linguagens/**", "/trilhas/**"
                         ).hasAnyRole("ADMIN", "RECRUTADOR")
                         .requestMatchers(HttpMethod.GET,
-                                "/empresas/**", "/candidatos/**", "/colaboradores/**", "/alocacoes/**"
+                                "/empresas/**", "/candidatos/**", "/colaboradores/**", "/alocacoes/**",
+                                "/vagas/**", "/candidaturas/**", "/dashboard/**"
                         ).authenticated()
                         .requestMatchers(HttpMethod.POST,
-                                "/empresas/**", "/candidatos/**", "/colaboradores/**", "/alocacoes/**"
+                                "/empresas/**", "/candidatos/**", "/colaboradores/**", "/alocacoes/**",
+                                "/vagas/**", "/candidaturas/**"
                         ).hasAnyRole("ADMIN", "RECRUTADOR", "GESTOR")
                         .requestMatchers(HttpMethod.PUT,
-                                "/empresas/**", "/candidatos/**", "/colaboradores/**", "/alocacoes/**"
+                                "/empresas/**", "/candidatos/**", "/colaboradores/**", "/alocacoes/**",
+                                "/vagas/**", "/candidaturas/**"
                         ).hasAnyRole("ADMIN", "RECRUTADOR", "GESTOR")
                         .requestMatchers(HttpMethod.PATCH,
-                                "/empresas/**", "/candidatos/**", "/colaboradores/**", "/alocacoes/**"
+                                "/empresas/**", "/candidatos/**", "/colaboradores/**", "/alocacoes/**",
+                                "/vagas/**", "/candidaturas/**"
                         ).hasAnyRole("ADMIN", "RECRUTADOR", "GESTOR")
                         .requestMatchers(HttpMethod.DELETE,
-                                "/empresas/**", "/candidatos/**", "/colaboradores/**", "/alocacoes/**"
+                                "/empresas/**", "/candidatos/**", "/colaboradores/**", "/alocacoes/**",
+                                "/vagas/**", "/candidaturas/**"
                         ).hasAnyRole("ADMIN", "GESTOR")
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth2 -> oauth2

@@ -66,3 +66,11 @@ databaseChangeLog:
   - include:
       file: changes/017-auditoria-lgpd-e-rastreabilidade.sql
       relativeToChangelogFile: true
+
+  - include:
+      file: changes/018-criacao-tabela-vaga.sql
+      relativeToChangelogFile: true
+
+  - include:
+      file: changes/019-criacao-tabela-candidatura.sql
+      relativeToChangelogFile: true
