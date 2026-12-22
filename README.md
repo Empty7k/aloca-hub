@@ -1,88 +1,197 @@
 # AlocaHub
 
-AlocaHub é uma API para organizar o recrutamento e a alocação de profissionais de TI. Ela reúne autenticação JWT com controle de acesso por perfil (RBAC), catálogos auxiliares (com importação CSV) e o núcleo de negócio (**empresas**, **candidatos**, **colaboradores** e **alocações**).
+[![Backend CI](https://github.com/Empty7k/aloca-hub/actions/workflows/ci.yml/badge.svg)](https://github.com/Empty7k/aloca-hub/actions/workflows/ci.yml)
+[![Backend CD (GHCR)](https://github.com/Empty7k/aloca-hub/actions/workflows/cd.yml/badge.svg)](https://github.com/Empty7k/aloca-hub/actions/workflows/cd.yml)
+![Java 21](https://img.shields.io/badge/Java-21-007396?logo=openjdk&logoColor=white)
+![Spring Boot 4.1](https://img.shields.io/badge/Spring%20Boot-4.1-6DB33F?logo=springboot&logoColor=white)
+![PostgreSQL 18](https://img.shields.io/badge/PostgreSQL-18-4169E1?logo=postgresql&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&logoColor=white)
+![OpenAPI 3](https://img.shields.io/badge/OpenAPI-3-6BA539?logo=openapiinitiative&logoColor=white)
 
-## O que está disponível
+API REST construída com **Java 21** e **Spring Boot 4.1** para gerenciar o ciclo completo de **recrutamento, seleção e alocação de profissionais de TI** — do cadastro da vaga e *matching* técnico até o acompanhamento temporal de dedicação, indicadores de ocupação (*bench*) e auditoria LGPD.
 
-### Autenticação, usuários e auditoria (LGPD)
+---
 
-| Rota | Acesso | Operações |
+## Sobre o Projeto
+
+Consultorias e empresas de tecnologia frequentemente lidam com informações espalhadas entre planilhas e ferramentas isoladas: candidatos sem histórico centralizado, risco de **superalocação (> 100%)** em projetos paralelos e pouca visibilidade sobre profissionais disponíveis (*bench*) ou contratos próximos do vencimento.
+
+O **AlocaHub** resolve esse problema com uma API back-end segura, auditável e pronta para containerização, modelando todo o fluxo operacional com regras de negócio consistentes e cobertura de testes automatizados com **PostgreSQL 18 real** via Testcontainers.
+
+---
+
+## Destaques Técnicos
+
+- **Arquitetura limpa e padronizada:** organização em camadas com contratos de **Use Cases** por operação, DTOs imutáveis (`record`), validação com Bean Validation + validador real de **CNPJ** e respostas de erro seguindo **RFC 9457 (`ProblemDetail`)**.
+- **Validação temporal de alocações (*sweep-line*):** garante matematicamente que a soma do percentual de dedicação (`ATIVA` + `PLANEJADA`) de um colaborador nunca ultrapasse **100%** em nenhum intervalo de datas.
+- **Motor de *matching* (score 0–100):** ranqueia candidatos elegíveis e colaboradores `DISPONIVEL` cruzando senioridade, trilha de desenvolvimento e linguagens exigidas pela vaga.
+- **Importação CSV síncrona e assíncrona (`202 Accepted`):** processa lotes de instituições em *thread pool* dedicado com `afterCommit`, persiste relatório de erros linha a linha e mitiga **CSV Injection**.
+- **Segurança de nível produção:** autenticação **JWT HS256** (OAuth2 Resource Server), **RBAC** com 4 perfis, *refresh tokens* opacos armazenados apenas como hash **SHA-256** com rotação e detecção de reuso, BCrypt, **trilha imutável de auditoria LGPD** (`REQUIRES_NEW`), *rate limiting* resiliente com controle explícito de proxy (`RATE_LIMIT_TRUST_PROXY_HEADERS`) e cabeçalhos HTTP defensivos (`X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`).
+- **Banco evolutivo e *soft delete*:** **19 *changesets* Liquibase** (`001`–`019`), exclusão lógica unificada (`@SoftDelete` com timestamp) e índices únicos parciais *case-insensitive*.
+- **Observabilidade e operação:** propagação/sanitização de `X-Correlation-Id` no **SLF4J MDC** e em erros `ProblemDetail`, logs JSON estruturados **ECS** nativos do Spring Boot 4 no perfil `prod`, *graceful shutdown*, probes de *liveness/readiness* e `/actuator/metrics` restrito a `ADMIN`.
+- **Containerização e CI/CD:** `Dockerfile` multi-stage (JRE 21 Alpine com usuário não-root `alocahub`), validação ponta a ponta com **Testcontainers (`postgres:18-alpine`)** no GitHub Actions e publicação contínua no **GitHub Container Registry (GHCR)**.
+
+---
+
+## Fluxo de Negócio
+
+```mermaid
+flowchart LR
+    E["Empresa Cliente"] --> V["Vaga"]
+    V --> M["Matching (Score 0-100)"]
+    M --> C["Candidatura (Etapas)"]
+    C -->|"Aprovado / Contratado"| COL["Colaborador"]
+    COL --> A["Alocação (Capacidade <= 100%)"]
+    A --> D["Dashboard KPIs & Bench"]
+```
+
+## Arquitetura da API
+
+```mermaid
+flowchart TD
+    CL["Cliente / Frontend / Swagger UI"] --> F1["CorrelationIdFilter (X-Correlation-Id + MDC)"]
+    F1 --> F2["RateLimitFilter (InMemoryRateLimitStore)"]
+    F2 --> F3["Spring Security (JWT HS256 + RBAC)"]
+    F3 --> CTRL["Controllers REST (14 módulos)"]
+    CTRL --> UC["Use Cases & Services"]
+    UC --> REPO["Repositories (Spring Data JPA / Hibernate 7)"]
+    REPO --> DB["PostgreSQL 18 + Liquibase (001-019)"]
+    UC -.->|"afterCommit"| ASYNC["Async CSV Executor"]
+    CTRL -.-> OBS["Actuator Probes / Métricas / Logs JSON ECS"]
+```
+
+---
+
+## Stack Tecnológica
+
+| Camada | Tecnologias |
+| --- | --- |
+| Linguagem & Framework | Java 21, Spring Boot 4.1.2, Spring MVC, Spring Data JPA, Hibernate 7 |
+| Segurança | Spring Security, OAuth2 Resource Server (JWT HS256), BCrypt, Refresh Token SHA-256 |
+| Banco de Dados | PostgreSQL 18, Liquibase (`001`–`019`), Soft Delete, Índices únicos parciais |
+| Documentação & Erros | OpenAPI 3 / Swagger UI (`springdoc`), RFC 9457 (`ProblemDetail`) |
+| Observabilidade | Spring Boot Actuator, SLF4J MDC (`X-Correlation-Id`), Structured Logging ECS (JSON) |
+| Testes | JUnit 5, Mockito, `@WebMvcTest`, AssertJ, Testcontainers (`postgres:18-alpine`) |
+| Infra & CI/CD | Docker (multi-stage não-root), Docker Compose, GitHub Actions, GHCR |
+
+---
+
+## Segurança e Matriz RBAC
+
+A API é *stateless* e protege todos os recursos (exceto login/refresh/logout, *health probes*, `/actuator/info` e Swagger quando habilitado) com **Bearer JWT**:
+
+| Perfil | Permissões Principais |
+| --- | --- |
+| `ADMIN` | Acesso total, incluindo gestão de usuários (`/auth/usuarios/**`), auditoria LGPD (`/auditoria/**`) e métricas (`/actuator/metrics/**`) |
+| `GESTOR` | Leitura geral; criação, edição e exclusão lógica nos módulos do domínio principal (empresas, candidatos, colaboradores, alocações, vagas e candidaturas) |
+| `RECRUTADOR` | Leitura geral; CRUD completo nos catálogos auxiliares; criação e atualização no domínio principal (sem exclusão no core) |
+| `VISUALIZADOR` | Acesso somente leitura nos catálogos, domínio principal, vagas, candidaturas e dashboard |
+
+---
+
+## Mapa da API
+
+### Autenticação, Usuários e Auditoria LGPD
+
+| Rota | Acesso | Descrição |
 | --- | --- | --- |
 | `POST /auth/login` | Público | Autentica usuário e retorna `accessToken` (JWT) + `refreshToken` |
-| `POST /auth/refresh` | Público | Rotaciona `refreshToken` e emite novo par de tokens (com detecção de reuso) |
+| `POST /auth/refresh` | Público | Rotaciona o `refreshToken` e emite novo par de tokens (com detecção de reuso) |
 | `POST /auth/logout` | Público | Revoga o `refreshToken` informado |
 | `GET /auth/me` | Autenticado | Retorna o perfil do usuário autenticado |
-| `PATCH /auth/me/senha` | Autenticado | Altera a senha do usuário autenticado e revoga sessões anteriores |
+| `PATCH /auth/me/senha` | Autenticado | Altera a própria senha e revoga sessões anteriores |
 | `/auth/usuarios` | `ADMIN` | CRUD completo (`POST`, `GET` paginado com filtros, `GET /{id}`, `PUT /{id}`, `DELETE /{id}`) |
-| `GET /auditoria` | `ADMIN` | Consulta a trilha imutável de auditoria LGPD (filtros `recurso`, `acao`, `usuarioId`) |
+| `GET /auditoria` | `ADMIN` | Consulta a trilha imutável de auditoria LGPD (`recurso`, `acao`, `usuarioId`) |
 
-A API usa Spring Security + OAuth2 Resource Server (JWT HS256), refresh tokens opacos armazenados apenas como hash SHA-256, BCrypt, rastreabilidade (`criado_por`/`atualizado_por`), CORS configurável, cabeçalhos de segurança HTTP (`X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`) e *rate limiting* por IP.
+### Domínio Principal (Core)
 
-### Domínio principal (Core)
-
-| Módulo | Rota | Operações |
+| Módulo | Rota Base | Principais Operações |
 | --- | --- | --- |
-| Empresas | `/empresas` | CRUD completo com UUID, validação real de CNPJ, filtro por nome e exclusão lógica |
-| Candidatos | `/candidatos` | CRUD completo com UUID, vínculo com trilha/curso/instituição/linguagens, filtro por nome/status e exclusão lógica |
-| Colaboradores | `/colaboradores` | CRUD completo com UUID, cargo/trilha/linguagens, conversão automática de candidato para `CONTRATADO` e exclusão lógica |
-| Alocações | `/alocacoes` | CRUD completo, validação temporal de capacidade ≤ 100% (*sweep-line* entre `ATIVA` e `PLANEJADA`), `PATCH /alocacoes/{id}/ativar`, sincronização automática de status (`ALOCADO`/`DISPONIVEL`) e `PATCH /alocacoes/{id}/encerrar` |
-| Vagas e Matching | `/vagas` | CRUD completo, `PATCH /vagas/{id}/fechar` e `GET /vagas/{id}/matching` (score 0–100 por senioridade, trilha e linguagens) |
-| Candidaturas | `/candidaturas` | Registro de candidatura (coloca vaga em `EM_ANDAMENTO`), listagem paginada e `PATCH /candidaturas/{id}/etapa` sincronizando o status do candidato |
-| Dashboard / KPIs | `/dashboard/resumo` | Taxa de ocupação, *bench*, vagas abertas, alocações ativas/planejadas, distribuições e alocações próximas do vencimento |
+| Empresas | `/empresas` | CRUD com UUID, validação real de CNPJ, filtro por nome e exclusão lógica |
+| Candidatos | `/candidatos` | CRUD com UUID, vínculos com trilha/curso/instituição/linguagens e filtro por nome/status |
+| Colaboradores | `/colaboradores` | CRUD com UUID, cargo/trilha/linguagens e conversão automática do candidato de origem para `CONTRATADO` |
+| Alocações | `/alocacoes` | CRUD com validação temporal ≤ 100% (*sweep-line* entre `ATIVA` e `PLANEJADA`), `PATCH /{id}/ativar` e `PATCH /{id}/encerrar` |
+| Vagas e Matching | `/vagas` | CRUD, `PATCH /{id}/fechar` e `GET /{id}/matching` (score 0–100 por senioridade, trilha e linguagens) |
+| Candidaturas | `/candidaturas` | Registro de candidatura (move vaga `ABERTA` → `EM_ANDAMENTO`), listagem paginada e `PATCH /{id}/etapa` |
+| Dashboard / KPIs | `/dashboard/resumo` | Taxa de ocupação, *bench*, vagas abertas, distribuições e alocações próximas do vencimento (`?diasAviso=30`) |
 
-### Catálogos auxiliares
+### Catálogos Auxiliares
 
-| Catálogo | Rota | Operações disponíveis |
+| Catálogo | Rota Base | Operações Disponíveis |
 | --- | --- | --- |
-| Cargos | `/cargos` | Cadastro (`Location`), consulta por ID, listagem paginada com filtro por nome (`PagedModel`), atualização e exclusão lógica |
-| Cursos | `/cursos` | Cadastro (`Location`), consulta por ID, listagem paginada com filtro por nome (`PagedModel`), atualização e exclusão lógica |
-| Instituições de ensino | `/instituicoes` | Cadastro (`Location`), consulta por ID, listagem paginada com filtro por nome (`PagedModel`), atualização, exclusão lógica e importação CSV síncrona (`/instituicoes/importacoes`) ou assíncrona (`/instituicoes/importacoes/assincrona` → `202 Accepted`) |
-| Linguagens de programação | `/linguagens` | Cadastro (`Location`), consulta por ID, listagem paginada com filtro por nome (`PagedModel`), atualização e exclusão lógica |
-| Trilhas de desenvolvimento | `/trilhas` | Cadastro (`Location`), consulta por ID, listagem paginada com filtro por nome (`PagedModel`), atualização e exclusão lógica |
+| Cargos | `/cargos` | Cadastro (`Location`), consulta por ID, listagem paginada (`PagedModel`), atualização e *soft delete* |
+| Cursos | `/cursos` | Cadastro (`Location`), consulta por ID, listagem paginada (`PagedModel`), atualização e *soft delete* |
+| Instituições | `/instituicoes` | CRUD completo + importação CSV síncrona (`/instituicoes/importacoes`) e assíncrona (`/instituicoes/importacoes/assincrona`) |
+| Linguagens | `/linguagens` | Cadastro (`Location`), consulta por ID, listagem paginada (`PagedModel`), atualização e *soft delete* |
+| Trilhas | `/trilhas` | Cadastro (`Location`), consulta por ID, listagem paginada (`PagedModel`), atualização e *soft delete* |
 
-Os erros HTTP seguem o padrão RFC 9457 (`ProblemDetail` / `application/problem+json`). O Liquibase aplica as migrações `001`–`019`, índices únicos parciais *case-insensitive* para soft delete e as cargas iniciais de trilhas e linguagens.
+---
 
-## Desenvolvimento local
+## Como Executar (Quickstart)
 
-O back-end usa Java 21, Spring Boot 4, Spring Security (JWT), Spring Data JPA, PostgreSQL 18 e Liquibase.
+### Pré-requisitos
 
-1. Na pasta `backend`, copie `.env.example` para `.env` e preencha banco, usuário, senha, `JWT_SECRET` (mínimo 32 caracteres) e, opcionalmente, `ADMIN_BOOTSTRAP_EMAIL` / `ADMIN_BOOTSTRAP_PASSWORD` para criar o primeiro administrador.
+- **Docker** e **Docker Compose** (recomendado para subir API + PostgreSQL 18 prontos); ou
+- **Java 21** + Docker (para rodar a API localmente via Maven Wrapper).
 
-   ```bash
-   cd backend
-   cp .env.example .env
-   ```
+### 1. Configurar variáveis de ambiente
 
-2. **Subida completa com Docker Compose (API + PostgreSQL):**
+```bash
+cd backend
+cp .env.example .env
+```
 
-   ```bash
-   docker compose up -d --build
-   ```
+Preencha no `.env`:
+- `POSTGRES_DB`, `POSTGRES_USER` e `POSTGRES_PASSWORD`;
+- `JWT_SECRET` (chave aleatória com no mínimo **32 caracteres**);
+- `ADMIN_BOOTSTRAP_EMAIL` e `ADMIN_BOOTSTRAP_PASSWORD` (opcional, cria o primeiro usuário `ADMIN` na inicialização).
 
-   Ou apenas o banco local (exposto em `127.0.0.1:5432`) para rodar a API via Maven:
+### 2A. Subir tudo com Docker Compose (API + PostgreSQL 18)
 
-   ```bash
-   docker compose up -d postgres
-   bash ./mvnw spring-boot:run
-   ```
+```bash
+docker compose up -d --build
+```
 
-3. Obtenha um token JWT em `POST /auth/login` e envie `Authorization: Bearer <token>` nas rotas protegidas.
+> **Nota:** o Docker Compose inicia com `SPRING_PROFILES_ACTIVE=prod`, onde Swagger UI e OpenAPI vêm **desativados por padrão**. Para explorar a documentação interativa localmente, defina `SWAGGER_UI_ENABLED=true` e `API_DOCS_ENABLED=true` no `.env`.
 
-## Documentação e observabilidade
+### 2B. Desenvolvimento local via Maven
 
-- **Swagger UI (suporta Bearer JWT; desativado por padrão em `prod`):** `http://localhost:8080/swagger-ui.html`
-- **Especificação OpenAPI (JSON):** `http://localhost:8080/v3/api-docs`
-- **Health check e probes:** `/actuator/health`, `/actuator/health/liveness`, `/actuator/health/readiness`
-- **Informações da aplicação:** `/actuator/info`
-- **Métricas (restrito a `ADMIN`):** `/actuator/metrics`
-- **Rastreamento distribuído:** cabeçalho `X-Correlation-Id` propagado/gerado em todas as requisições, inserido no MDC dos logs e nas respostas `ProblemDetail` (RFC 9457).
-- **Logs estruturados (produção):** ative `SPRING_PROFILES_ACTIVE=prod` para emissão nativa de logs JSON no formato ECS (`logging.structured.format.console: ecs`).
-- **Rate limiting resiliente:** armazenamento extensível (`RateLimitStore` / `InMemoryRateLimitStore` com limpeza automática de janelas expiradas), headers `X-RateLimit-Limit` / `X-RateLimit-Remaining` e confiança em `X-Forwarded-For` controlada por `RATE_LIMIT_TRUST_PROXY_HEADERS` (padrão `false`).
+```bash
+docker compose up -d postgres
+bash ./mvnw spring-boot:run
+```
 
-## CI/CD
+### 3. Exemplos rápidos (`curl`)
 
-- **CI (`.github/workflows/ci.yml`):** em `push` e `pull_request` para `main` e `develop`, executa os testes (`unit`, `@WebMvcTest` e `Testcontainers` com PostgreSQL 18) e valida o build da imagem Docker (`backend/Dockerfile`).
-- **CD (`.github/workflows/cd.yml`):** em `push` para `main`, tags `v*` ou disparo manual, publica a imagem multi-stage (usuário não-root `alocahub`) no GitHub Container Registry (`ghcr.io/<owner>/<repo>`).
+```bash
+# 1. Autenticar e obter o accessToken
+TOKEN=$(curl -s -X POST http://localhost:8080/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"<SEU_EMAIL_ADMIN>","senha":"<SUA_SENHA>"}' | jq -r '.accessToken')
+
+# 2. Consultar KPIs do dashboard
+curl -s "http://localhost:8080/dashboard/resumo?diasAviso=30" \
+  -H "Authorization: Bearer $TOKEN"
+
+# 3. Buscar matching para uma vaga (score mínimo 70)
+curl -s "http://localhost:8080/vagas/<VAGA_UUID>/matching?minScore=70" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+---
+
+## Observabilidade e Documentação
+
+- **Swagger UI (Bearer JWT):** `http://localhost:8080/swagger-ui.html` (desativado por padrão em `prod`)
+- **OpenAPI JSON:** `http://localhost:8080/v3/api-docs`
+- **Health & Probes:** `/actuator/health`, `/actuator/health/liveness`, `/actuator/health/readiness` (`show-details: never`)
+- **Info:** `/actuator/info`
+- **Métricas (somente `ADMIN`):** `/actuator/metrics`
+- **Correlation ID:** cabeçalho `X-Correlation-Id` gerado/propagado/sanitizado em todas as requisições, anexado aos logs (MDC) e às respostas `ProblemDetail`.
+- **Logs estruturados (produção):** `SPRING_PROFILES_ACTIVE=prod` habilita emissão nativa em JSON no formato **ECS** (`logging.structured.format.console: ecs`).
+- **Rate limiting:** abstração `RateLimitStore` (`InMemoryRateLimitStore` com limpeza automática de janelas expiradas), headers `X-RateLimit-Limit` / `X-RateLimit-Remaining` e confiança em `X-Forwarded-For` controlada por `RATE_LIMIT_TRUST_PROXY_HEADERS` (padrão `false`).
+
+---
 
 ## Testes
 
@@ -91,6 +200,57 @@ cd backend
 bash ./mvnw test
 ```
 
-O teste `AlocaHubIntegrationTest` utiliza **Testcontainers** (`postgres:18-alpine`) automaticamente quando o Docker está disponível (e no CI em `.github/workflows/ci.yml`), validando as migrações `001`–`019`, autenticação JWT, refresh tokens, auditoria LGPD, soft delete, importação CSV (síncrona e assíncrona), vagas/matching/candidaturas, dashboard, `X-Correlation-Id`, Actuator e OpenAPI.
+A suíte conta com **mais de 120 testes automatizados** distribuídos entre testes unitários de serviços/segurança/utilitários, testes de camada web (`@WebMvcTest`) e testes de integração ponta a ponta (`AlocaHubIntegrationTest`) com **Testcontainers (`postgres:18-alpine`)** validando:
 
-Mantido por **David Alex**.
+- migrações Liquibase `001`–`019` e cargas iniciais;
+- autenticação JWT, rotação de *refresh tokens*, detecção de reuso e auditoria LGPD;
+- *soft delete* com recriação e unicidade *case-insensitive*;
+- importação CSV síncrona e assíncrona com persistência de erros;
+- fluxo completo do core (empresa → vaga → *matching* → candidatura → colaborador → alocação → encerramento → dashboard);
+- cabeçalho `X-Correlation-Id`, Actuator, métricas protegidas e OpenAPI.
+
+---
+
+## CI/CD
+
+- **CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)):** em `push` e `pull_request` para `main` e `develop`, executa a suíte completa (`mvnw -B verify` com PostgreSQL 18 real via Testcontainers) e valida o build da imagem Docker em paralelo.
+- **CD ([`.github/workflows/cd.yml`](.github/workflows/cd.yml)):** em `push` para `main`, tags semânticas `v*` ou disparo manual, constrói e publica a imagem multi-stage no **GitHub Container Registry** (`ghcr.io/empty7k/aloca-hub`).
+
+---
+
+## Estrutura do Projeto
+
+```text
+aloca-hub/
+├── .github/workflows/          # Pipelines de CI (testes + Docker) e CD (GHCR)
+├── backend/
+│   ├── Dockerfile              # Build multi-stage (JDK 21 -> JRE 21 Alpine não-root)
+│   ├── docker-compose.yaml     # Stack completa (PostgreSQL 18 + API)
+│   ├── .env.example            # Template documentado de variáveis de ambiente
+│   └── src/
+│       ├── main/java/io/github/empty7k/alocahub/
+│       │   ├── config/         # SecurityConfig, OpenApiConfig, AsyncConfig, WebConfig
+│       │   ├── controller/     # 14 controllers REST
+│       │   ├── dto/            # Records imutáveis de request/response
+│       │   ├── entity/         # Entidades JPA com @SoftDelete e auditoria
+│       │   ├── enums/          # Enums de domínio e UfBrasil
+│       │   ├── exception/      # GlobalExceptionHandler (RFC 9457)
+│       │   ├── mapper/         # Conversores Entity <-> DTO
+│       │   ├── repository/     # Spring Data JPA Repositories
+│       │   ├── security/       # JWT, CorrelationIdFilter, RateLimitStore/Filter
+│       │   ├── service/        # Regras de negócio, matching, dashboard e CSV async
+│       │   ├── usecase/        # Contratos de casos de uso
+│       │   └── util/           # Validação de CNPJ e parser CSV
+│       ├── main/resources/
+│       │   ├── application.yaml
+│       │   ├── application-prod.yaml
+│       │   └── db/changelog/   # Migrações Liquibase 001–019
+│       └── test/               # Testes unitários, @WebMvcTest e Testcontainers
+└── README.md
+```
+
+---
+
+## Autor
+
+Desenvolvido e mantido por **David Alex** — [github.com/Empty7k](https://github.com/Empty7k).
