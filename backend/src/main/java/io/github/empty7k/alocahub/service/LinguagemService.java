@@ -17,6 +17,15 @@ public class LinguagemService {
 
     private final LinguagemRepository linguagemRepository;
 
+    public LinguagemEntity criar(LinguagemEntity linguagem) {
+        String nome = linguagem.getNome().strip();
+        if (linguagemRepository.existsByNomeIgnoreCase(nome)) {
+            throw new RecursoJaExisteException("Linguagem de programação já existente.");
+        }
+        linguagem.setNome(nome);
+        return linguagemRepository.save(linguagem);
+    }
+
     @Transactional(readOnly = true)
     public LinguagemEntity buscarPorId(Integer id) {
         return linguagemRepository.findById(id)
@@ -24,29 +33,19 @@ public class LinguagemService {
     }
 
     @Transactional(readOnly = true)
-    public Page<LinguagemEntity> listar(Pageable pageable) {
-        return linguagemRepository.listarAtivas(pageable);
-    }
-
-    public LinguagemEntity criar(LinguagemEntity linguagem) {
-        String nome = linguagem.getNome().trim();
-
-        if (linguagemRepository.existsByNomeIgnoreCase(nome)) {
-            throw new RecursoJaExisteException("Linguagem de programação " + nome + " já existente");
+    public Page<LinguagemEntity> listar(String nome, Pageable pageable) {
+        if (nome == null || nome.isBlank()) {
+            return linguagemRepository.listarAtivos(pageable);
         }
-
-        linguagem.setNome(nome);
-
-        return linguagemRepository.save(linguagem);
+        return linguagemRepository.listarAtivosPorNome(nome.strip(), pageable);
     }
 
-    public LinguagemEntity atualizar(Integer id, LinguagemEntity linguagem) {
-        String nome = linguagem.getNome().trim();
-
+    public LinguagemEntity atualizar(Integer id, LinguagemEntity novosDados) {
         LinguagemEntity linguagemExistente = buscarPorId(id);
+        String nome = novosDados.getNome().strip();
 
         if (linguagemRepository.existsByNomeIgnoreCaseAndIdNot(nome, id)) {
-            throw new RecursoJaExisteException("Linguagem de programação " + nome + " já existente");
+            throw new RecursoJaExisteException("Linguagem de programação já existente.");
         }
 
         linguagemExistente.setNome(nome);

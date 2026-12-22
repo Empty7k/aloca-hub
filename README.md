@@ -8,13 +8,13 @@ A versão atual implementa os catálogos usados nesses fluxos. Os módulos de ca
 
 | Catálogo | Rota | Operações disponíveis |
 | --- | --- | --- |
-| Cargos | `/cargos` | Cadastro, consulta por ID, listagem paginada, atualização e exclusão lógica |
-| Cursos | `/cursos` | Cadastro e consulta por ID |
-| Instituições de ensino | `/instituicoes` | Cadastro, consulta por ID e atualização |
-| Linguagens de programação | `/linguagens` | Cadastro, consulta por ID, listagem paginada, atualização e exclusão lógica |
-| Trilhas de desenvolvimento | `/trilhas` | Cadastro, consulta por ID e atualização |
+| Cargos | `/cargos` | Cadastro (`Location`), consulta por ID, listagem paginada com filtro por nome (`PagedModel`), atualização e exclusão lógica |
+| Cursos | `/cursos` | Cadastro (`Location`), consulta por ID, listagem paginada com filtro por nome (`PagedModel`), atualização e exclusão lógica |
+| Instituições de ensino | `/instituicoes` | Cadastro (`Location`), consulta por ID, listagem paginada com filtro por nome (`PagedModel`), atualização, exclusão lógica e importação CSV (`/instituicoes/importacoes`, consulta e erros paginados) |
+| Linguagens de programação | `/linguagens` | Cadastro (`Location`), consulta por ID, listagem paginada com filtro por nome (`PagedModel`), atualização e exclusão lógica |
+| Trilhas de desenvolvimento | `/trilhas` | Cadastro (`Location`), consulta por ID, listagem paginada com filtro por nome (`PagedModel`), atualização e exclusão lógica |
 
-O Liquibase aplica as migrações e as cargas iniciais de trilhas e linguagens. O banco também inclui as tabelas de controle e de erros por linha para o fluxo de importação de instituições.
+Os erros HTTP seguem o padrão RFC 9457 (`ProblemDetail` / `application/problem+json`). O Liquibase aplica as migrações, índices únicos parciais *case-insensitive* para soft delete e as cargas iniciais de trilhas e linguagens. O banco também inclui as tabelas de controle e de erros por linha para o fluxo de importação de instituições.
 
 ## Desenvolvimento local
 
@@ -39,6 +39,26 @@ O back-end usa Java 21, Spring Boot 4, Spring Data JPA, PostgreSQL e Liquibase. 
    ```bash
    curl --fail http://localhost:8080/linguagens
    ```
+
+## Documentação e observabilidade
+
+Com a API em execução:
+
+- **Swagger UI:** `http://localhost:8080/swagger-ui.html`
+- **Especificação OpenAPI (JSON):** `http://localhost:8080/v3/api-docs`
+- **Health check e probes:** `/actuator/health`, `/actuator/health/liveness`, `/actuator/health/readiness`
+- **Informações da aplicação:** `/actuator/info`
+
+## Testes
+
+Execute a suíte de testes unitários, `@WebMvcTest` e integração a partir da pasta `backend`:
+
+```bash
+cd backend
+bash ./mvnw test
+```
+
+O teste `AlocaHubIntegrationTest` utiliza **Testcontainers** com `postgres:18-alpine` automaticamente quando o Docker está disponível (validando as migrações Liquibase, `ddl-auto: validate`, *soft delete* com índices únicos parciais, importação CSV, Actuator e OpenAPI) e é pulado sem erro quando o Docker não está ativo.
 
 ## Organização do back-end
 

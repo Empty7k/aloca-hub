@@ -34,3 +34,7 @@ databaseChangeLog:
   - include:
       file: changes/009-carga-inicial-linguagens.yaml
       relativeToChangelogFile: true
+
+  - include:
+      file: changes/010-indices-unicos-parciais-catalogos.sql
+      relativeToChangelogFile: true

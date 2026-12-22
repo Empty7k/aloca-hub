@@ -29,6 +29,6 @@ public class LinguagemEntity {
     @Column(name = "linguagem_programacao_id")
     private Integer id;
 
-    @Column(name = "nome", nullable = false, unique = true, length = 30)
+    @Column(name = "nome", nullable = false, length = 30)
     private String nome;
 }

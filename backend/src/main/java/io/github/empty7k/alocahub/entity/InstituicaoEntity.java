@@ -6,19 +6,24 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.DynamicUpdate;
-
-import java.time.LocalDateTime;
+import org.hibernate.annotations.SoftDelete;
+import org.hibernate.annotations.SoftDeleteType;
 
 @Entity
 @Table(name = "graduacao_instituicao")
+@SoftDelete(strategy = SoftDeleteType.TIMESTAMP, columnName = "data_exclusao")
 @DynamicUpdate
 @Getter
 @Setter
 @NoArgsConstructor
+@AllArgsConstructor
+@Builder
 public class InstituicaoEntity {
 
     @Id
@@ -26,15 +31,12 @@ public class InstituicaoEntity {
     @Column(name = "graduacao_instituicao_id")
     private Integer id;
 
-    @Column(nullable = false, length = 100)
+    @Column(name = "nome", nullable = false, length = 100)
     private String nome;
 
-    @Column(nullable = false, length = 50)
+    @Column(name = "cidade", nullable = false, length = 50)
     private String cidade;
 
-    @Column(nullable = false, length = 2)
+    @Column(name = "uf", nullable = false, length = 2)
     private String uf;
-
-    @Column(name = "data_exclusao")
-    private LocalDateTime dataExclusao;
 }

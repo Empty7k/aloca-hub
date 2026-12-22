@@ -1,13 +1,14 @@
 package io.github.empty7k.alocahub.service;
 
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
 import io.github.empty7k.alocahub.entity.TrilhaEntity;
 import io.github.empty7k.alocahub.exception.RecursoJaExisteException;
 import io.github.empty7k.alocahub.exception.RecursoNaoEncontradoException;
 import io.github.empty7k.alocahub.repository.TrilhaRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
@@ -16,40 +17,49 @@ public class TrilhaService {
 
     private final TrilhaRepository trilhaRepository;
 
-    @Transactional (readOnly = true)
-    public TrilhaEntity buscarPorId(Integer id){
-        return trilhaRepository.findByIdAndDataExclusaoIsNull(id)
-            .orElseThrow(()
-            -> new RecursoNaoEncontradoException("Trilha não encontrada"));
-    }
+    public TrilhaEntity criar(TrilhaEntity trilha) {
+        String nome = trilha.getNome().strip();
+        String descricao = trilha.getDescricao().strip();
 
-    public TrilhaEntity criar(TrilhaEntity trilha){
-        String nome = trilha.getNome().trim();
-        String descricao = trilha.getDescricao().trim();
-
-        if (trilhaRepository.existsByNomeIgnoreCase(nome)){
-            throw new RecursoJaExisteException("Trilha " + nome + " já existe");
+        if (trilhaRepository.existsByNomeIgnoreCase(nome)) {
+            throw new RecursoJaExisteException("Trilha de desenvolvimento já existente.");
         }
 
-        trilha.setDescricao(descricao);
         trilha.setNome(nome);
-
+        trilha.setDescricao(descricao);
         return trilhaRepository.save(trilha);
     }
 
-    public TrilhaEntity atualizar(Integer id, TrilhaEntity trilha){
-        TrilhaEntity trilhaExistente = buscarPorId(id);
+    @Transactional(readOnly = true)
+    public TrilhaEntity buscarPorId(Integer id) {
+        return trilhaRepository.findById(id)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Trilha de desenvolvimento não encontrada."));
+    }
 
-        if (trilhaRepository.existsByNomeIgnoreCaseAndIdNot(trilha.getNome().trim(), id)){
-            throw new RecursoJaExisteException("Trilha " + trilha.getNome() + " já existe");
+    @Transactional(readOnly = true)
+    public Page<TrilhaEntity> listar(String nome, Pageable pageable) {
+        if (nome == null || nome.isBlank()) {
+            return trilhaRepository.listarAtivos(pageable);
         }
+        return trilhaRepository.listarAtivosPorNome(nome.strip(), pageable);
+    }
 
-        String nome = trilha.getNome().trim();
-        String descricao =trilha.getDescricao().trim();
+    public TrilhaEntity atualizar(Integer id, TrilhaEntity novosDados) {
+        TrilhaEntity trilhaExistente = buscarPorId(id);
+        String nome = novosDados.getNome().strip();
+        String descricao = novosDados.getDescricao().strip();
+
+        if (trilhaRepository.existsByNomeIgnoreCaseAndIdNot(nome, id)) {
+            throw new RecursoJaExisteException("Trilha de desenvolvimento já existente.");
+        }
 
         trilhaExistente.setNome(nome);
         trilhaExistente.setDescricao(descricao);
-
         return trilhaRepository.save(trilhaExistente);
+    }
+
+    public void excluir(Integer id) {
+        TrilhaEntity trilha = buscarPorId(id);
+        trilhaRepository.delete(trilha);
     }
 }

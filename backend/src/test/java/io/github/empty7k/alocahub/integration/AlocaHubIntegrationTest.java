@@ -1,0 +1,253 @@
+package io.github.empty7k.alocahub.integration;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.postgresql.PostgreSQLContainer;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
+import java.nio.charset.StandardCharsets;
+
+import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.hasKey;
+import static org.hamcrest.Matchers.hasSize;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@Testcontainers(disabledWithoutDocker = true)
+class AlocaHubIntegrationTest {
+
+    @Container
+    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:18-alpine")
+            .withDatabaseName("alocahub_test")
+            .withUsername("test")
+            .withPassword("test");
+
+    @DynamicPropertySource
+    static void configureProperties(DynamicPropertyRegistry registry) {
+        registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
+        registry.add("spring.datasource.username", POSTGRES::getUsername);
+        registry.add("spring.datasource.password", POSTGRES::getPassword);
+    }
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private ObjectMapper objectMapper;
+
+    @Test
+    void deveAplicarMigrationsECargasIniciaisLiquibase() throws Exception {
+        mockMvc.perform(get("/trilhas").param("size", "50"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page.totalElements").value(11))
+                .andExpect(jsonPath("$.content[*].nome", hasItem("Backend")));
+
+        mockMvc.perform(get("/linguagens").param("size", "50"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page.totalElements").value(14))
+                .andExpect(jsonPath("$.content[*].nome", hasItem("Java")));
+    }
+
+    @Test
+    void devePermitirRecriacaoAposSoftDeleteEBloquearDuplicidadeCaseInsensitive() throws Exception {
+        MvcResult createResult = mockMvc.perform(post("/cargos")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nome\":\"Engenheiro QA Integracao\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(header().exists("Location"))
+                .andReturn();
+
+        JsonNode created = objectMapper.readTree(createResult.getResponse().getContentAsString());
+        int id = created.get("id").asInt();
+
+        mockMvc.perform(post("/cargos")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nome\":\"engenheiro qa integracao\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+
+        mockMvc.perform(delete("/cargos/{id}", id))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(get("/cargos/{id}", id))
+                .andExpect(status().isNotFound());
+
+        mockMvc.perform(post("/cargos")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nome\":\"Engenheiro QA Integracao\"}"))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
+    void deveExecutarCrudComFiltroPorNomeEmCursosTrilhasEInstituicoes() throws Exception {
+        // Cursos
+        MvcResult cursoResult = mockMvc.perform(post("/cursos")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nome\":\"Curso Integracao Test\"}"))
+                .andExpect(status().isCreated())
+                .andReturn();
+        int cursoId = objectMapper.readTree(cursoResult.getResponse().getContentAsString()).get("id").asInt();
+
+        mockMvc.perform(get("/cursos").param("nome", "integracao test"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[*].id", hasItem(cursoId)));
+
+        mockMvc.perform(put("/cursos/{id}", cursoId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nome\":\"Curso Integracao Atualizado\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nome").value("Curso Integracao Atualizado"));
+
+        mockMvc.perform(delete("/cursos/{id}", cursoId))
+                .andExpect(status().isNoContent());
+
+        // Trilhas
+        MvcResult trilhaResult = mockMvc.perform(post("/trilhas")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nome\":\"TrilhaIT\",\"descricao\":\"Trilha de Integracao\"}"))
+                .andExpect(status().isCreated())
+                .andReturn();
+        int trilhaId = objectMapper.readTree(trilhaResult.getResponse().getContentAsString()).get("id").asInt();
+
+        mockMvc.perform(get("/trilhas").param("nome", "trilhait"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[*].id", hasItem(trilhaId)));
+
+        mockMvc.perform(put("/trilhas/{id}", trilhaId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nome\":\"TrilhaIT2\",\"descricao\":\"Trilha Atualizada\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nome").value("TrilhaIT2"));
+
+        mockMvc.perform(delete("/trilhas/{id}", trilhaId))
+                .andExpect(status().isNoContent());
+
+        // Instituições
+        MvcResult instResult = mockMvc.perform(post("/instituicoes")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nome\":\"Instituicao Integracao\",\"cidade\":\"Curitiba\",\"uf\":\"PR\"}"))
+                .andExpect(status().isCreated())
+                .andReturn();
+        int instId = objectMapper.readTree(instResult.getResponse().getContentAsString()).get("id").asInt();
+
+        mockMvc.perform(post("/instituicoes")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nome\":\"instituicao integracao\",\"cidade\":\"curitiba\",\"uf\":\"pr\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+
+        mockMvc.perform(post("/instituicoes")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nome\":\"Invalida\",\"cidade\":\"Cidade\",\"uf\":\"ZZ\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.errors", hasSize(1)));
+
+        mockMvc.perform(get("/instituicoes").param("nome", "integracao"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[*].id", hasItem(instId)));
+
+        mockMvc.perform(put("/instituicoes/{id}", instId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nome\":\"Instituicao Atualizada\",\"cidade\":\"Curitiba\",\"uf\":\"PR\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nome").value("Instituicao Atualizada"));
+
+        mockMvc.perform(delete("/instituicoes/{id}", instId))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void deveImportarCsvDeInstituicoesComSucessoEErrosPersistidos() throws Exception {
+        String csv = "nome,cidade,uf\n"
+                + "Universidade Alfa CSV,Recife,PE\n"
+                + "Instituto Beta CSV,Salvador,BA\n"
+                + "universidade alfa csv,recife,pe\n"
+                + "UF Invalida,Fortaleza,ZZ\n"
+                + "=CMD(),Rio de Janeiro,RJ\n";
+
+        MockMultipartFile file = new MockMultipartFile(
+                "arquivo", "lote-it.csv", "text/csv", csv.getBytes(StandardCharsets.UTF_8));
+
+        MvcResult importResult = mockMvc.perform(multipart("/instituicoes/importacoes").file(file))
+                .andExpect(status().isCreated())
+                .andExpect(header().exists("Location"))
+                .andExpect(jsonPath("$.status").value("CONCLUIDA"))
+                .andExpect(jsonPath("$.totalLinhas").value(5))
+                .andExpect(jsonPath("$.totalSucesso").value(2))
+                .andExpect(jsonPath("$.totalErros").value(3))
+                .andReturn();
+
+        int importacaoId = objectMapper.readTree(importResult.getResponse().getContentAsString()).get("id").asInt();
+
+        mockMvc.perform(get("/instituicoes/importacoes/{id}", importacaoId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CONCLUIDA"))
+                .andExpect(jsonPath("$.totalSucesso").value(2))
+                .andExpect(jsonPath("$.totalErros").value(3));
+
+        mockMvc.perform(get("/instituicoes/importacoes/{id}/erros", importacaoId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page.totalElements").value(3))
+                .andExpect(jsonPath("$.content[0].numeroLinha").value(4))
+                .andExpect(jsonPath("$.content[1].numeroLinha").value(5))
+                .andExpect(jsonPath("$.content[2].numeroLinha").value(6));
+
+        mockMvc.perform(get("/instituicoes").param("nome", "Alfa CSV"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[*].nome", hasItem("Universidade Alfa CSV")));
+    }
+
+    @Test
+    void deveExporActuatorHealthESegurancaBasicaEOpenApiDocs() throws Exception {
+        mockMvc.perform(get("/actuator/health"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("UP"))
+                .andExpect(jsonPath("$.components").doesNotExist());
+
+        mockMvc.perform(get("/actuator/health/liveness"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("UP"));
+
+        mockMvc.perform(get("/actuator/health/readiness"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("UP"));
+
+        mockMvc.perform(get("/actuator/info"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.app.name").value("AlocaHub API"));
+
+        mockMvc.perform(get("/actuator/env"))
+                .andExpect(status().isNotFound());
+
+        mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.info.title").value("AlocaHub API"))
+                .andExpect(jsonPath("$.paths", hasKey("/cargos")))
+                .andExpect(jsonPath("$.paths", hasKey("/cursos")))
+                .andExpect(jsonPath("$.paths", hasKey("/instituicoes")))
+                .andExpect(jsonPath("$.paths", hasKey("/instituicoes/importacoes")))
+                .andExpect(jsonPath("$.paths", hasKey("/linguagens")))
+                .andExpect(jsonPath("$.paths", hasKey("/trilhas")));
+    }
+}

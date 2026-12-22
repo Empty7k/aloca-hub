@@ -15,9 +15,8 @@ public class ListarCargosUseCase {
 
     private final CargoService cargoService;
 
-    public Page<CargoResponseDTO> executar(Pageable pageable) {
-        Page<CargoEntity> cargos = cargoService.listar(pageable);
-
+    public Page<CargoResponseDTO> executar(String nome, Pageable pageable) {
+        Page<CargoEntity> cargos = cargoService.listar(nome, pageable);
         return cargos.map(CargoMapper::toResponseDTO);
     }
 }
