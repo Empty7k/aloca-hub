@@ -19,7 +19,7 @@ public class OpenApiConfig {
                 .info(new Info()
                         .title("AlocaHub API")
                         .description("API para organização do recrutamento e alocação de profissionais de TI.")
-                        .version("0.2.0"))
+                        .version("0.3.0"))
                 .addSecurityItem(new SecurityRequirement().addList(BEARER_AUTH))
                 .components(new Components()
                         .addSecuritySchemes(BEARER_AUTH, new SecurityScheme()

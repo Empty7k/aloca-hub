@@ -261,8 +261,13 @@ class AlocaHubIntegrationTest {
     void deveExporActuatorHealthESegurancaBasicaEOpenApiDocs() throws Exception {
         mockMvc.perform(get("/actuator/health"))
                 .andExpect(status().isOk())
+                .andExpect(header().exists("X-Correlation-Id"))
                 .andExpect(jsonPath("$.status").value("UP"))
                 .andExpect(jsonPath("$.components").doesNotExist());
+
+        mockMvc.perform(get("/actuator/health").header("X-Correlation-Id", "it-trace-001"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("X-Correlation-Id", "it-trace-001"));
 
         mockMvc.perform(get("/actuator/health/liveness"))
                 .andExpect(status().isOk())
@@ -275,6 +280,13 @@ class AlocaHubIntegrationTest {
         mockMvc.perform(get("/actuator/info"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.app.name").value("AlocaHub API"));
+
+        mockMvc.perform(get("/actuator/metrics"))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(get("/actuator/metrics").header("Authorization", bearerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.names").isArray());
 
         mockMvc.perform(get("/actuator/env").header("Authorization", bearerToken))
                 .andExpect(status().isNotFound());

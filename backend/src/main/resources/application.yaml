@@ -22,14 +22,25 @@ spring:
 
   config.import: optional:file:.env[.properties]
 
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+
 server:
   port: 8080
+  shutdown: graceful
+  error:
+    include-stacktrace: never
+    include-message: never
+
+logging:
+  pattern:
+    console: "%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX} %5p [%t] [%X{correlationId:-}] %-40.40logger{39} : %m%n"
 
 management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,metrics
   endpoint:
     health:
       show-details: never
@@ -43,7 +54,7 @@ info:
   app:
     name: AlocaHub API
     description: API para organização do recrutamento e alocação de profissionais de TI
-    version: 0.1.0
+    version: 0.3.0
 
 springdoc:
   swagger-ui:
@@ -63,6 +74,7 @@ security:
     enabled: ${RATE_LIMIT_ENABLED:true}
     login-requests-per-minute: ${RATE_LIMIT_LOGIN_RPM:15}
     api-requests-per-minute: ${RATE_LIMIT_API_RPM:120}
+    trust-proxy-headers: ${RATE_LIMIT_TRUST_PROXY_HEADERS:false}
   bootstrap:
     admin-email: ${ADMIN_BOOTSTRAP_EMAIL:}
     admin-password: ${ADMIN_BOOTSTRAP_PASSWORD:}
