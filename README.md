@@ -7,6 +7,7 @@
 ![PostgreSQL 18](https://img.shields.io/badge/PostgreSQL-18-4169E1?logo=postgresql&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&logoColor=white)
 ![OpenAPI 3](https://img.shields.io/badge/OpenAPI-3-6BA539?logo=openapiinitiative&logoColor=white)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 API REST construída com **Java 21** e **Spring Boot 4.1** para gerenciar o ciclo completo de **recrutamento, seleção e alocação de profissionais de TI** — do cadastro da vaga e *matching* técnico até o acompanhamento temporal de dedicação, indicadores de ocupação (*bench*) e auditoria LGPD.
 
@@ -248,6 +249,12 @@ aloca-hub/
 │       └── test/               # Testes unitários, @WebMvcTest e Testcontainers
 └── README.md
 ```
+
+---
+
+## Licença
+
+Este projeto está licenciado sob a [Licença MIT](LICENSE).
 
 ---
 
