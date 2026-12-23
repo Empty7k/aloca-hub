@@ -32,7 +32,7 @@ jobs:
           cache-dependency-path: backend/pom.xml
 
       - name: Initialize CodeQL
-        uses: github/codeql-action/init@v3
+        uses: github/codeql-action/init@v4
         with:
           languages: java-kotlin
           build-mode: manual
@@ -42,4 +42,4 @@ jobs:
         run: bash ./mvnw -B -DskipTests compile
 
       - name: Perform CodeQL Analysis
-        uses: github/codeql-action/analyze@v3
+        uses: github/codeql-action/analyze@v4
