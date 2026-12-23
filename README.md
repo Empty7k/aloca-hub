@@ -2,6 +2,7 @@
 
 [![Backend CI](https://github.com/Empty7k/aloca-hub/actions/workflows/ci.yml/badge.svg)](https://github.com/Empty7k/aloca-hub/actions/workflows/ci.yml)
 [![Backend CD (GHCR)](https://github.com/Empty7k/aloca-hub/actions/workflows/cd.yml/badge.svg)](https://github.com/Empty7k/aloca-hub/actions/workflows/cd.yml)
+[![CodeQL](https://github.com/Empty7k/aloca-hub/actions/workflows/codeql.yml/badge.svg)](https://github.com/Empty7k/aloca-hub/actions/workflows/codeql.yml)
 ![Java 21](https://img.shields.io/badge/Java-21-007396?logo=openjdk&logoColor=white)
 ![Spring Boot 4.1](https://img.shields.io/badge/Spring%20Boot-4.1-6DB33F?logo=springboot&logoColor=white)
 ![PostgreSQL 18](https://img.shields.io/badge/PostgreSQL-18-4169E1?logo=postgresql&logoColor=white)
@@ -155,14 +156,33 @@ docker compose up -d --build
 
 > **Nota:** o Docker Compose inicia com `SPRING_PROFILES_ACTIVE=prod`, onde Swagger UI e OpenAPI vêm **desativados por padrão**. Para explorar a documentação interativa localmente, defina `SWAGGER_UI_ENABLED=true` e `API_DOCS_ENABLED=true` no `.env`.
 
-### 2B. Desenvolvimento local via Maven
+### 2B. Modo Demo (dados fictícios prontos para avaliação)
+
+Para subir a API já populada com empresas, vagas, candidatos, colaboradores, alocações e usuários de teste (Swagger UI habilitado automaticamente), defina `SPRING_PROFILES_ACTIVE=demo` no `.env` ou na linha de comando:
+
+```bash
+SPRING_PROFILES_ACTIVE=demo docker compose up -d --build
+```
+
+| Perfil | E-mail | Senha padrão |
+| --- | --- | --- |
+| `ADMIN` | `admin@demo.alocahub.local` | `Demo@AlocaHub2026!` |
+| `GESTOR` | `gestor@demo.alocahub.local` | `Demo@AlocaHub2026!` |
+| `RECRUTADOR` | `recrutador@demo.alocahub.local` | `Demo@AlocaHub2026!` |
+| `VISUALIZADOR` | `viewer@demo.alocahub.local` | `Demo@AlocaHub2026!` |
+
+> A senha padrão pode ser sobrescrita via `DEMO_DEFAULT_PASSWORD`. A carga (`DemoDataSeeder`) é idempotente e só executa quando não há empresas cadastradas.
+
+### 2C. Desenvolvimento local via Maven
 
 ```bash
 docker compose up -d postgres
 bash ./mvnw spring-boot:run
 ```
 
-### 3. Exemplos rápidos (`curl`)
+### 3. Coleção HTTP pronta e exemplos (`curl`)
+
+Você pode importar [`docs/http/aloca-hub.http`](docs/http/aloca-hub.http) (compatível com **VS Code REST Client** e **IntelliJ HTTP Client**, com ambiente `local-demo` em [`docs/http/http-client.env.json`](docs/http/http-client.env.json)) ou testar via `curl`:
 
 ```bash
 # 1. Autenticar e obter o accessToken
@@ -199,6 +219,9 @@ curl -s "http://localhost:8080/vagas/<VAGA_UUID>/matching?minScore=70" \
 ```bash
 cd backend
 bash ./mvnw test
+
+# Com relatório de cobertura JaCoCo (target/site/jacoco/index.html) e verificação mínima de 60%
+bash ./mvnw -Pcoverage verify
 ```
 
 A suíte conta com **mais de 120 testes automatizados** distribuídos entre testes unitários de serviços/segurança/utilitários, testes de camada web (`@WebMvcTest`) e testes de integração ponta a ponta (`AlocaHubIntegrationTest`) com **Testcontainers (`postgres:18-alpine`)** validando:
@@ -212,10 +235,12 @@ A suíte conta com **mais de 120 testes automatizados** distribuídos entre test
 
 ---
 
-## CI/CD
+## CI/CD e Segurança Contínua
 
-- **CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)):** em `push` e `pull_request` para `main` e `develop`, executa a suíte completa (`mvnw -B verify` com PostgreSQL 18 real via Testcontainers) e valida o build da imagem Docker em paralelo.
+- **CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)):** em `push` e `pull_request` para `main` e `develop`, executa `mvnw -B -Pcoverage verify` (testes com PostgreSQL 18 real via Testcontainers + cobertura **JaCoCo** publicada no *Job Summary* e como artefato), constrói a imagem Docker e executa scan de vulnerabilidades com **Trivy** (`CRITICAL`/`HIGH`).
 - **CD ([`.github/workflows/cd.yml`](.github/workflows/cd.yml)):** em `push` para `main`, tags semânticas `v*` ou disparo manual, constrói e publica a imagem multi-stage no **GitHub Container Registry** (`ghcr.io/empty7k/aloca-hub`).
+- **CodeQL ([`.github/workflows/codeql.yml`](.github/workflows/codeql.yml)):** análise estática de segurança (SAST) para Java em `push`/`pull_request` na `main` e agendamento semanal.
+- **Dependabot ([`.github/dependabot.yml`](.github/dependabot.yml)):** verificação semanal automática de atualizações para Maven, Docker e GitHub Actions.
 
 ---
 
@@ -223,7 +248,10 @@ A suíte conta com **mais de 120 testes automatizados** distribuídos entre test
 
 ```text
 aloca-hub/
-├── .github/workflows/          # Pipelines de CI (testes + Docker) e CD (GHCR)
+├── .github/
+│   ├── dependabot.yml          # Atualizações semanais (Maven, Docker, Actions)
+│   └── workflows/              # CI (testes, JaCoCo, Trivy), CD (GHCR) e CodeQL
+├── docs/http/                  # Coleção HTTP pronta para avaliação (VS Code / IntelliJ)
 ├── backend/
 │   ├── Dockerfile              # Build multi-stage (JDK 21 -> JRE 21 Alpine não-root)
 │   ├── docker-compose.yaml     # Stack completa (PostgreSQL 18 + API)
@@ -244,6 +272,7 @@ aloca-hub/
 │       │   └── util/           # Validação de CNPJ e parser CSV
 │       ├── main/resources/
 │       │   ├── application.yaml
+│       │   ├── application-demo.yaml
 │       │   ├── application-prod.yaml
 │       │   └── db/changelog/   # Migrações Liquibase 001–019
 │       └── test/               # Testes unitários, @WebMvcTest e Testcontainers

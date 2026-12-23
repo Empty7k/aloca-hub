@@ -1,0 +1,9 @@
+springdoc:
+  swagger-ui:
+    enabled: true
+  api-docs:
+    enabled: true
+
+alocahub:
+  demo:
+    default-password: ${DEMO_DEFAULT_PASSWORD:Demo@AlocaHub2026!}

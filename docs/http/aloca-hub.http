@@ -1,0 +1,129 @@
+# AlocaHub API — Coleção HTTP (VS Code REST Client / IntelliJ HTTP Client)
+# Ambiente recomendado: `local-demo` (SPRING_PROFILES_ACTIVE=demo)
+
+@baseUrl = http://localhost:8080
+@adminEmail = admin@demo.alocahub.local
+@adminPassword = Demo@AlocaHub2026!
+
+### 1. Health Check (liveness / readiness)
+GET {{baseUrl}}/actuator/health
+
+### 2. Info da aplicação
+GET {{baseUrl}}/actuator/info
+
+### 3. Login (captura accessToken e refreshToken)
+# @name login
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{adminEmail}}",
+  "senha": "{{adminPassword}}"
+}
+
+### Variáveis obtidas no login
+@accessToken = {{login.response.body.accessToken}}
+@refreshToken = {{login.response.body.refreshToken}}
+
+### 4. Perfil do usuário autenticado
+GET {{baseUrl}}/auth/me
+Authorization: Bearer {{accessToken}}
+
+### 5. Rotação de refresh token (opcional)
+POST {{baseUrl}}/auth/refresh
+Content-Type: application/json
+
+{
+  "refreshToken": "{{refreshToken}}"
+}
+
+### 6. Dashboard / KPIs (inclui alocações vencendo em 30 dias)
+GET {{baseUrl}}/dashboard/resumo?diasAviso=30
+Authorization: Bearer {{accessToken}}
+
+### 7. Listar catálogos auxiliares
+GET {{baseUrl}}/trilhas?size=20
+Authorization: Bearer {{accessToken}}
+
+###
+GET {{baseUrl}}/linguagens?size=20
+Authorization: Bearer {{accessToken}}
+
+###
+GET {{baseUrl}}/cargos?size=20
+Authorization: Bearer {{accessToken}}
+
+###
+GET {{baseUrl}}/instituicoes?size=20
+Authorization: Bearer {{accessToken}}
+
+### 8. Importação CSV assíncrona de instituições (202 Accepted)
+# @name importCsvAsync
+POST {{baseUrl}}/instituicoes/importacoes/assincrona
+Authorization: Bearer {{accessToken}}
+Content-Type: multipart/form-data; boundary=AlocaHubBoundary
+
+--AlocaHubBoundary
+Content-Disposition: form-data; name="arquivo"; filename="instituicoes.csv"
+Content-Type: text/csv
+
+nome,cidade,uf
+Universidade Federal de Santa Catarina,Florianópolis,SC
+--AlocaHubBoundary--
+
+### 9. Listar empresas
+# @name empresas
+GET {{baseUrl}}/empresas?size=20
+Authorization: Bearer {{accessToken}}
+
+### 10. Listar vagas
+# @name vagas
+GET {{baseUrl}}/vagas?size=20
+Authorization: Bearer {{accessToken}}
+
+### 11. Matching técnico para uma vaga (substitua o UUID se necessário)
+@vagaId = {{vagas.response.body.content[0].id}}
+GET {{baseUrl}}/vagas/{{vagaId}}/matching?minScore=50
+Authorization: Bearer {{accessToken}}
+
+### 12. Listar candidaturas e avançar etapa
+# @name candidaturas
+GET {{baseUrl}}/candidaturas?size=20
+Authorization: Bearer {{accessToken}}
+
+###
+@candidaturaId = {{candidaturas.response.body.content[0].id}}
+PATCH {{baseUrl}}/candidaturas/{{candidaturaId}}/etapa
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "etapa": "PROPOSTA"
+}
+
+### 13. Listar colaboradores
+GET {{baseUrl}}/colaboradores?size=20
+Authorization: Bearer {{accessToken}}
+
+### 14. Listar alocações e encerrar uma alocação
+# @name alocacoes
+GET {{baseUrl}}/alocacoes?size=20
+Authorization: Bearer {{accessToken}}
+
+###
+@alocacaoId = {{alocacoes.response.body.content[0].id}}
+PATCH {{baseUrl}}/alocacoes/{{alocacaoId}}/encerrar
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "dataFimReal": "2026-12-31"
+}
+
+### 15. Trilha de auditoria LGPD (ADMIN)
+GET {{baseUrl}}/auditoria?size=20
+Authorization: Bearer {{accessToken}}
+
+### 16. Métricas Actuator (ADMIN)
+GET {{baseUrl}}/actuator/metrics
+Authorization: Bearer {{accessToken}}
