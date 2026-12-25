@@ -2,6 +2,7 @@ package io.github.empty7k.alocahub.controller;
 
 import io.github.empty7k.alocahub.dto.colaborador.ColaboradorRequestDTO;
 import io.github.empty7k.alocahub.dto.colaborador.ColaboradorResponseDTO;
+import io.github.empty7k.alocahub.enums.Senioridade;
 import io.github.empty7k.alocahub.enums.StatusColaborador;
 import io.github.empty7k.alocahub.service.ColaboradorService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -59,9 +60,14 @@ public class ColaboradorController {
             @RequestParam(name = "page", defaultValue = "0") @Min(0) int page,
             @RequestParam(name = "size", defaultValue = "10") @Min(1) @Max(100) int size,
             @RequestParam(name = "nome", required = false) String nome,
-            @RequestParam(name = "status", required = false) StatusColaborador status) {
+            @RequestParam(name = "status", required = false) StatusColaborador status,
+            @RequestParam(name = "senioridade", required = false) Senioridade senioridade,
+            @RequestParam(name = "cargoId", required = false) Integer cargoId,
+            @RequestParam(name = "trilhaId", required = false) Integer trilhaId,
+            @RequestParam(name = "linguagemId", required = false) Integer linguagemId) {
         Pageable pageable = PageRequest.of(page, size);
-        return ResponseEntity.ok(new PagedModel<>(colaboradorService.listar(nome, status, pageable)));
+        return ResponseEntity.ok(new PagedModel<>(
+                colaboradorService.listar(nome, status, senioridade, cargoId, trilhaId, linguagemId, pageable)));
     }
 
     @PutMapping("/{id}")

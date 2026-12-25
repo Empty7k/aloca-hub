@@ -57,11 +57,12 @@ class ColaboradorControllerTest {
                 StatusColaborador.DISPONIVEL, admissao, Set.of(4));
         ColaboradorResponseDTO res = new ColaboradorResponseDTO(
                 id, "Ana", "ana@empresa.com", null, 1, null, null, Senioridade.SENIOR,
-                StatusColaborador.DISPONIVEL, admissao, List.of(4));
+                StatusColaborador.DISPONIVEL, admissao, List.of(4), 60);
 
         when(colaboradorService.criar(req)).thenReturn(res);
         when(colaboradorService.buscarPorId(id)).thenReturn(res);
-        when(colaboradorService.listar(eq(null), eq(StatusColaborador.DISPONIVEL), any()))
+        when(colaboradorService.listar(
+                eq(null), eq(StatusColaborador.DISPONIVEL), eq(Senioridade.SENIOR), eq(1), eq(null), eq(4), any()))
                 .thenReturn(new PageImpl<>(List.of(res), PageRequest.of(0, 10), 1));
         when(colaboradorService.atualizar(id, req)).thenReturn(res);
         doNothing().when(colaboradorService).excluir(id);
@@ -76,11 +77,17 @@ class ColaboradorControllerTest {
 
         mockMvc.perform(get("/colaboradores/{id}", id).with(gestor))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.emailCorporativo").value("ana@empresa.com"));
+                .andExpect(jsonPath("$.emailCorporativo").value("ana@empresa.com"))
+                .andExpect(jsonPath("$.ocupacaoAtualPercentual").value(60));
 
-        mockMvc.perform(get("/colaboradores").with(gestor).param("status", "DISPONIVEL"))
+        mockMvc.perform(get("/colaboradores").with(gestor)
+                        .param("status", "DISPONIVEL")
+                        .param("senioridade", "SENIOR")
+                        .param("cargoId", "1")
+                        .param("linguagemId", "4"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.content[0].nome").value("Ana"));
+                .andExpect(jsonPath("$.content[0].nome").value("Ana"))
+                .andExpect(jsonPath("$.content[0].ocupacaoAtualPercentual").value(60));
 
         mockMvc.perform(put("/colaboradores/{id}", id).with(gestor)
                         .contentType(MediaType.APPLICATION_JSON)

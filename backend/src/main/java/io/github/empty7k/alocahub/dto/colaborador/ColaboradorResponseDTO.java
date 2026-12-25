@@ -18,6 +18,7 @@ public record ColaboradorResponseDTO(
         Senioridade senioridade,
         StatusColaborador status,
         LocalDate dataAdmissao,
-        List<Integer> linguagemIds
+        List<Integer> linguagemIds,
+        int ocupacaoAtualPercentual
 ) {
 }
