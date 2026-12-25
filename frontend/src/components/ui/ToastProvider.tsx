@@ -44,26 +44,27 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             toast.tone === 'success' ? CheckCircle2 : toast.tone === 'error' ? AlertCircle : Info
           const iconColor =
             toast.tone === 'success'
-              ? 'text-[#2F6F5E]'
+              ? 'text-state-available'
               : toast.tone === 'error'
-                ? 'text-[#B42318]'
-                : 'text-[#344B67]'
+                ? 'text-state-conflict'
+                : 'text-state-active'
           return (
             <div
               key={toast.id}
-              className="pointer-events-auto flex items-start gap-3 bg-white border border-[#E8EBEF] rounded-[8px] px-3.5 py-3 shadow-[0_4px_12px_rgba(23,32,45,0.08)]"
+              style={{ boxShadow: 'var(--shadow-popover)' }}
+              className="pointer-events-auto flex items-start gap-3 bg-surface border border-border-subtle rounded-[8px] px-3.5 py-3"
             >
               <Icon className={`w-4 h-4 mt-0.5 shrink-0 ${iconColor}`} strokeWidth={1.75} />
               <div className="min-w-0 flex-1">
-                <p className="text-[13px] font-medium text-[#17202D]">{toast.title}</p>
+                <p className="text-[13px] font-medium text-ink">{toast.title}</p>
                 {toast.description && (
-                  <p className="text-[12px] text-[#778190] mt-0.5">{toast.description}</p>
+                  <p className="text-[12px] text-ink-muted mt-0.5">{toast.description}</p>
                 )}
               </div>
               <button
                 type="button"
                 onClick={() => remove(toast.id)}
-                className="text-[#98A1AE] hover:text-[#17202D] transition-colors"
+                className="text-ink-subtle hover:text-ink transition-colors"
                 aria-label="Fechar notificação"
               >
                 <X className="w-3.5 h-3.5" />

@@ -11,28 +11,28 @@ interface BadgeProps {
 
 const toneStyles: Record<BadgeTone, { wrapper: string; dot: string }> = {
   neutral: {
-    wrapper: 'bg-[#F2F4F7] text-[#4A5565] border-[#E8EBEF]',
-    dot: 'bg-[#778190]',
+    wrapper: 'bg-surface-subtle text-ink-secondary border-border-subtle',
+    dot: 'bg-ink-muted',
   },
   available: {
-    wrapper: 'bg-[#ECF4F1] text-[#2F6F5E] border-[#C9DFD7]',
-    dot: 'bg-[#2F6F5E]',
+    wrapper: 'bg-state-available-bg text-state-available border-state-available-border',
+    dot: 'bg-state-available-dot',
   },
   partial: {
-    wrapper: 'bg-[#FEF6E6] text-[#9A6700] border-[#F2DCAA]',
-    dot: 'bg-[#C48200]',
+    wrapper: 'bg-state-partial-bg text-state-partial border-state-partial-border',
+    dot: 'bg-state-partial-dot',
   },
   conflict: {
-    wrapper: 'bg-[#FEF2F2] text-[#B42318] border-[#F5CACA]',
-    dot: 'bg-[#B42318]',
+    wrapper: 'bg-state-conflict-bg text-state-conflict border-state-conflict-border',
+    dot: 'bg-state-conflict-dot',
   },
   active: {
-    wrapper: 'bg-[#EEF4FA] text-[#2B547E] border-[#C9D9EA]',
-    dot: 'bg-[#2B547E]',
+    wrapper: 'bg-state-active-bg text-state-active border-state-active-border',
+    dot: 'bg-state-active-dot',
   },
   accent: {
-    wrapper: 'bg-[#EFF5F3] text-[#3F6159] border-[#CFE0DB]',
-    dot: 'bg-[#547B72]',
+    wrapper: 'bg-accent-soft text-accent-ink border-accent-border',
+    dot: 'bg-accent',
   },
 }
 

@@ -1,8 +1,26 @@
-const PALETTES = [
-  'bg-[#EEF2F6] text-[#344B67] border-[#DDE4EC]',
-  'bg-[#EFF5F3] text-[#3F6159] border-[#D5E4DF]',
-  'bg-[#F3F4F6] text-[#374151] border-[#E5E7EB]',
-  'bg-[#F1F5F9] text-[#334155] border-[#DCE4EC]',
+import type { CSSProperties } from 'react'
+
+const AVATAR_STYLES: CSSProperties[] = [
+  {
+    backgroundColor: 'var(--avatar-0-bg)',
+    color: 'var(--avatar-0-ink)',
+    borderColor: 'var(--avatar-0-border)',
+  },
+  {
+    backgroundColor: 'var(--avatar-1-bg)',
+    color: 'var(--avatar-1-ink)',
+    borderColor: 'var(--avatar-1-border)',
+  },
+  {
+    backgroundColor: 'var(--avatar-2-bg)',
+    color: 'var(--avatar-2-ink)',
+    borderColor: 'var(--avatar-2-border)',
+  },
+  {
+    backgroundColor: 'var(--avatar-3-bg)',
+    color: 'var(--avatar-3-ink)',
+    borderColor: 'var(--avatar-3-border)',
+  },
 ]
 
 function getInitials(name: string): string {
@@ -17,7 +35,7 @@ function getPaletteIndex(name: string): number {
   for (let i = 0; i < name.length; i++) {
     hash = (hash * 31 + name.charCodeAt(i)) | 0
   }
-  return Math.abs(hash) % PALETTES.length
+  return Math.abs(hash) % AVATAR_STYLES.length
 }
 
 interface AvatarProps {
@@ -26,11 +44,12 @@ interface AvatarProps {
 }
 
 export function Avatar({ name, size = 'sm' }: AvatarProps) {
-  const palette = PALETTES[getPaletteIndex(name)]
+  const paletteStyle = AVATAR_STYLES[getPaletteIndex(name)]
   const sizeClass = size === 'sm' ? 'w-7 h-7 text-[11px]' : 'w-8 h-8 text-[12px]'
   return (
     <span
-      className={`inline-flex items-center justify-center rounded-[6px] border font-semibold shrink-0 select-none ${palette} ${sizeClass}`}
+      style={paletteStyle}
+      className={`inline-flex items-center justify-center rounded-[6px] border font-semibold shrink-0 select-none ${sizeClass}`}
       aria-hidden="true"
     >
       {getInitials(name)}

@@ -71,25 +71,25 @@ export function Sidebar({ collapsed, onToggleCollapse, onNavigate }: SidebarProp
 
   return (
     <aside
-      className={`flex flex-col h-full bg-white border-r border-[#E8EBEF] transition-[width] duration-200 shrink-0 ${
+      className={`flex flex-col h-full bg-surface border-r border-border-subtle transition-[width,background-color,border-color] duration-200 shrink-0 ${
         collapsed ? 'w-[68px]' : 'w-[244px]'
       }`}
       aria-label="Navegação principal"
     >
       {/* Brand header */}
-      <div className="flex items-center justify-between h-14 px-3.5 border-b border-[#E8EBEF] shrink-0">
+      <div className="flex items-center justify-between h-14 px-3.5 border-b border-border-subtle shrink-0">
         <div className={`flex items-center gap-2.5 min-w-0 ${collapsed ? 'mx-auto' : ''}`}>
-          <div className="w-7 h-7 rounded-[6px] bg-[#344B67] flex items-center justify-center shrink-0">
+          <div className="w-7 h-7 rounded-[6px] bg-brand flex items-center justify-center shrink-0">
             <svg viewBox="0 0 24 24" className="w-4 h-4 fill-white" aria-hidden="true">
               <path d="M5.5 18.5L12 5.5l6.5 13h-3l-1.3-2.7H9.8l-1.3 2.7h-3zm5.4-5.2h2.2L12 10.9l-1.1 2.4z" />
             </svg>
           </div>
           {!collapsed && (
             <div className="min-w-0">
-              <p className="text-[14px] font-semibold text-[#17202D] tracking-[-0.02em] leading-none">
+              <p className="text-[14px] font-semibold text-ink tracking-[-0.02em] leading-none">
                 AlocaHub
               </p>
-              <p className="text-[11px] text-[#778190] mt-0.5 leading-none">Gestão de Alocação</p>
+              <p className="text-[11px] text-ink-muted mt-0.5 leading-none">Gestão de Alocação</p>
             </div>
           )}
         </div>
@@ -97,7 +97,7 @@ export function Sidebar({ collapsed, onToggleCollapse, onNavigate }: SidebarProp
           <button
             type="button"
             onClick={onToggleCollapse}
-            className="hidden lg:inline-flex items-center justify-center w-7 h-7 rounded-[6px] text-[#778190] hover:bg-[#F2F4F7] hover:text-[#17202D] transition-colors"
+            className="hidden lg:inline-flex items-center justify-center w-7 h-7 rounded-[6px] text-ink-muted hover:bg-surface-subtle hover:text-ink transition-colors"
             title="Recolher menu lateral"
             aria-label="Recolher menu lateral"
           >
@@ -117,7 +117,7 @@ export function Sidebar({ collapsed, onToggleCollapse, onNavigate }: SidebarProp
           return (
             <div key={group.title}>
               {!collapsed && (
-                <p className="px-2.5 mb-1.5 text-[11px] font-medium uppercase tracking-[0.06em] text-[#98A1AE]">
+                <p className="px-2.5 mb-1.5 text-[11px] font-medium uppercase tracking-[0.06em] text-ink-subtle">
                   {group.title}
                 </p>
               )}
@@ -136,8 +136,8 @@ export function Sidebar({ collapsed, onToggleCollapse, onNavigate }: SidebarProp
                             collapsed ? 'justify-center px-0' : 'px-2.5'
                           } ${
                             isActive
-                              ? 'bg-[#EEF2F6] text-[#17202D] font-medium'
-                              : 'text-[#525D6D] font-normal hover:bg-[#F7F8FA] hover:text-[#17202D]'
+                              ? 'bg-brand-soft text-ink font-medium'
+                              : 'text-ink-secondary font-normal hover:bg-canvas hover:text-ink'
                           }`
                         }
                       >
@@ -145,7 +145,7 @@ export function Sidebar({ collapsed, onToggleCollapse, onNavigate }: SidebarProp
                           <>
                             <Icon
                               className={`w-4 h-4 shrink-0 ${
-                                isActive ? 'text-[#344B67]' : 'text-[#778190]'
+                                isActive ? 'text-brand' : 'text-ink-muted'
                               }`}
                               strokeWidth={1.75}
                             />
@@ -164,11 +164,11 @@ export function Sidebar({ collapsed, onToggleCollapse, onNavigate }: SidebarProp
 
       {/* Expand control when collapsed */}
       {collapsed && (
-        <div className="hidden lg:flex items-center justify-center p-2.5 border-t border-[#E8EBEF]">
+        <div className="hidden lg:flex items-center justify-center p-2.5 border-t border-border-subtle">
           <button
             type="button"
             onClick={onToggleCollapse}
-            className="inline-flex items-center justify-center w-8 h-8 rounded-[6px] text-[#778190] hover:bg-[#F2F4F7] hover:text-[#17202D] transition-colors"
+            className="inline-flex items-center justify-center w-8 h-8 rounded-[6px] text-ink-muted hover:bg-surface-subtle hover:text-ink transition-colors"
             title="Expandir menu lateral"
             aria-label="Expandir menu lateral"
           >

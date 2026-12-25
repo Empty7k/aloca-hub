@@ -29,7 +29,7 @@ export function AppShell() {
   }, [])
 
   return (
-    <div className="flex h-screen overflow-hidden bg-[#F7F8FA]">
+    <div className="flex h-screen overflow-hidden bg-canvas">
       {/* Desktop sidebar */}
       <div className="hidden lg:flex h-full">
         <Sidebar
@@ -41,7 +41,7 @@ export function AppShell() {
       {/* Mobile drawer */}
       {mobileOpen && (
         <div
-          className="fixed inset-0 z-40 lg:hidden bg-[#17202D]/30 flex"
+          className="fixed inset-0 z-40 lg:hidden bg-backdrop flex"
           onClick={() => setMobileOpen(false)}
         >
           <div className="h-full" onClick={(e) => e.stopPropagation()}>

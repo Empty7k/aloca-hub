@@ -21,12 +21,12 @@ export function ModulePlaceholderPage({
       <div className="flex items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2.5">
-            <h2 className="text-[20px] font-semibold text-[#17202D] tracking-[-0.02em]">
+            <h2 className="text-[20px] font-semibold text-ink tracking-[-0.02em]">
               {title}
             </h2>
             <Badge tone="accent">Etapa {phase}</Badge>
           </div>
-          <p className="text-[13px] text-[#778190] mt-0.5">{description}</p>
+          <p className="text-[13px] text-ink-muted mt-0.5">{description}</p>
         </div>
       </div>
 

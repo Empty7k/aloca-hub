@@ -232,44 +232,45 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#17202D]/30 flex items-start justify-center pt-[12vh] px-4"
+      className="fixed inset-0 z-50 bg-backdrop flex items-start justify-center pt-[12vh] px-4"
       role="dialog"
       aria-modal="true"
       aria-label="Busca global"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-[540px] bg-white border border-[#E8EBEF] rounded-[10px] shadow-[0_16px_40px_rgba(23,32,45,0.14)] overflow-hidden"
+        style={{ boxShadow: 'var(--shadow-dialog)' }}
+        className="w-full max-w-[540px] bg-surface border border-border-subtle rounded-[10px] overflow-hidden"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={handleKeyDown}
       >
-        <div className="flex items-center gap-2.5 px-4 h-12 border-b border-[#E8EBEF]">
-          <Search className="w-4 h-4 text-[#778190] shrink-0" strokeWidth={1.75} />
+        <div className="flex items-center gap-2.5 px-4 h-12 border-b border-border-subtle">
+          <Search className="w-4 h-4 text-ink-muted shrink-0" strokeWidth={1.75} />
           <input
             ref={inputRef}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Ir para página ou buscar profissional, cliente, vaga..."
-            className="flex-1 bg-transparent text-[14px] text-[#17202D] placeholder:text-[#98A1AE] focus:outline-none"
+            className="flex-1 bg-transparent text-[14px] text-ink placeholder:text-ink-subtle focus:outline-none"
           />
-          <kbd className="text-[11px] font-medium text-[#778190] bg-[#F7F8FA] border border-[#E8EBEF] rounded-[4px] px-1.5 py-0.5 leading-none">
+          <kbd className="text-[11px] font-medium text-ink-muted bg-canvas border border-border-subtle rounded-[4px] px-1.5 py-0.5 leading-none">
             Esc
           </kbd>
         </div>
 
         <div className="max-h-[340px] overflow-y-auto p-2">
           {loadingEntities && (
-            <p className="px-3 py-2 text-[12px] text-[#778190]">Buscando registros...</p>
+            <p className="px-3 py-2 text-[12px] text-ink-muted">Buscando registros...</p>
           )}
           {!loadingEntities && filteredItems.length === 0 && (
-            <p className="px-3 py-6 text-center text-[13px] text-[#778190]">
+            <p className="px-3 py-6 text-center text-[13px] text-ink-muted">
               Nenhum resultado encontrado para &ldquo;{query}&rdquo;.
             </p>
           )}
 
           {grouped.map((group) => (
             <div key={group.title} className="mb-2 last:mb-0">
-              <p className="px-2.5 py-1 text-[11px] font-medium uppercase tracking-[0.06em] text-[#98A1AE]">
+              <p className="px-2.5 py-1 text-[11px] font-medium uppercase tracking-[0.06em] text-ink-subtle">
                 {group.title}
               </p>
               {group.items.map((item) => {
@@ -282,17 +283,17 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
                     onMouseEnter={() => setActiveIndex(item.flatIndex)}
                     onClick={() => handleSelect(item)}
                     className={`w-full flex items-center justify-between gap-3 px-2.5 py-2 rounded-[6px] text-left transition-colors ${
-                      active ? 'bg-[#EEF2F6] text-[#17202D]' : 'text-[#4A5565] hover:bg-[#F7F8FA]'
+                      active ? 'bg-brand-soft text-ink' : 'text-ink-secondary hover:bg-canvas'
                     }`}
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <Icon className="w-4 h-4 text-[#778190] shrink-0" strokeWidth={1.75} />
+                      <Icon className="w-4 h-4 text-ink-muted shrink-0" strokeWidth={1.75} />
                       <span className="text-[13px] font-medium truncate">{item.label}</span>
                       {item.meta && (
-                        <span className="text-[12px] text-[#778190] truncate">{item.meta}</span>
+                        <span className="text-[12px] text-ink-muted truncate">{item.meta}</span>
                       )}
                     </div>
-                    {active && <ArrowRight className="w-3.5 h-3.5 text-[#344B67] shrink-0" />}
+                    {active && <ArrowRight className="w-3.5 h-3.5 text-brand shrink-0" />}
                   </button>
                 )
               })}

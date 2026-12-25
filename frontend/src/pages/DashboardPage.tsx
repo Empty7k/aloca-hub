@@ -186,17 +186,17 @@ export function DashboardPage() {
       {/* Page intro + segmented window selector */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h2 className="text-[20px] font-semibold text-[#17202D] tracking-[-0.02em]">
+          <h2 className="text-[20px] font-semibold text-ink tracking-[-0.02em]">
             Visão executiva
           </h2>
-          <p className="text-[13px] text-[#778190] mt-0.5">
+          <p className="text-[13px] text-ink-muted mt-0.5">
             Capacidade da equipe, alocações em vigor e alertas operacionais da consultoria.
           </p>
         </div>
 
         <div className="flex items-center gap-2">
           <div
-            className="inline-flex items-center p-0.5 bg-white border border-[#E8EBEF] rounded-[6px]"
+            className="inline-flex items-center p-0.5 bg-surface border border-border-subtle rounded-[6px]"
             role="group"
             aria-label="Janela de aviso de encerramento"
           >
@@ -209,8 +209,8 @@ export function DashboardPage() {
                   onClick={() => setDiasAviso(windowDays)}
                   className={`h-7 px-2.5 text-[12px] font-medium rounded-[5px] transition-colors tabular-nums ${
                     active
-                      ? 'bg-[#344B67] text-white'
-                      : 'text-[#525D6D] hover:text-[#17202D] hover:bg-[#F7F8FA]'
+                      ? 'bg-brand text-white'
+                      : 'text-ink-secondary hover:text-ink hover:bg-canvas'
                   }`}
                 >
                   {windowDays} dias
@@ -289,10 +289,10 @@ export function DashboardPage() {
             action={
               resumo && (
                 <div className="text-right">
-                  <p className="text-[11px] uppercase tracking-[0.05em] text-[#778190]">
+                  <p className="text-[11px] uppercase tracking-[0.05em] text-ink-muted">
                     Taxa de ocupação
                   </p>
-                  <p className="text-[18px] font-semibold text-[#17202D] tabular-nums leading-tight">
+                  <p className="text-[18px] font-semibold text-ink tabular-nums leading-tight">
                     {formatPercent(resumo.taxaOcupacaoPercentual)}
                   </p>
                 </div>
@@ -313,14 +313,14 @@ export function DashboardPage() {
               <>
                 <CapacityDistribution resumo={resumo} />
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 pt-5 border-t border-[#E8EBEF]">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 pt-5 border-t border-border-subtle">
                   <MiniBreakdown
                     title="Por senioridade"
                     entries={Object.entries(resumo.colaboradoresPorSenioridade).map(([k, v]) => ({
                       label: labelForSenioridade(k),
                       value: v,
                     }))}
-                    barColor="bg-[#344B67]"
+                    barColor="bg-brand"
                   />
                   <MiniBreakdown
                     title="Pipeline de candidatos"
@@ -328,7 +328,7 @@ export function DashboardPage() {
                       label: labelForStatusCandidato(k),
                       value: v,
                     }))}
-                    barColor="bg-[#547B72]"
+                    barColor="bg-accent"
                   />
                 </div>
               </>
@@ -374,18 +374,18 @@ export function DashboardPage() {
                           : Info
                   const iconStyle =
                     alert.tone === 'conflict'
-                      ? 'text-[#B42318] bg-[#FEF2F2] border-[#F5CACA]'
+                      ? 'text-state-conflict bg-state-conflict-bg border-state-conflict-border'
                       : alert.tone === 'partial'
-                        ? 'text-[#9A6700] bg-[#FEF6E6] border-[#F2DCAA]'
+                        ? 'text-state-partial bg-state-partial-bg border-state-partial-border'
                         : alert.tone === 'available'
-                          ? 'text-[#2F6F5E] bg-[#ECF4F1] border-[#C9DFD7]'
-                          : 'text-[#2B547E] bg-[#EEF4FA] border-[#C9D9EA]'
+                          ? 'text-state-available bg-state-available-bg border-state-available-border'
+                          : 'text-state-active bg-state-active-bg border-state-active-border'
 
                   return (
                     <li key={alert.id}>
                       <Link
                         to={alert.to}
-                        className="group flex items-start gap-3 p-3 rounded-[6px] border border-[#E8EBEF] hover:border-[#D5DBE2] hover:bg-[#F7F8FA] transition-colors"
+                        className="group flex items-start gap-3 p-3 rounded-[6px] border border-border-subtle hover:border-border-strong hover:bg-canvas transition-colors"
                       >
                         <div
                           className={`w-7 h-7 rounded-[6px] border flex items-center justify-center shrink-0 mt-0.5 ${iconStyle}`}
@@ -393,15 +393,15 @@ export function DashboardPage() {
                           <Icon className="w-3.5 h-3.5" strokeWidth={1.75} />
                         </div>
                         <div className="min-w-0 flex-1">
-                          <p className="text-[13px] font-medium text-[#17202D] leading-snug">
+                          <p className="text-[13px] font-medium text-ink leading-snug">
                             {alert.title}
                           </p>
-                          <p className="text-[12px] text-[#778190] mt-0.5 leading-snug">
+                          <p className="text-[12px] text-ink-muted mt-0.5 leading-snug">
                             {alert.description}
                           </p>
                         </div>
                         <ArrowUpRight
-                          className="w-3.5 h-3.5 text-[#98A1AE] group-hover:text-[#344B67] shrink-0 mt-1 transition-colors"
+                          className="w-3.5 h-3.5 text-ink-subtle group-hover:text-brand shrink-0 mt-1 transition-colors"
                           strokeWidth={1.75}
                         />
                       </Link>
@@ -423,7 +423,7 @@ export function DashboardPage() {
             action={
               <Link
                 to="/alocacoes"
-                className="inline-flex items-center gap-1 text-[12px] font-medium text-[#344B67] hover:text-[#2A3D54]"
+                className="inline-flex items-center gap-1 text-[12px] font-medium text-brand hover:text-brand-hover"
               >
                 Ver todas
                 <ArrowUpRight className="w-3.5 h-3.5" />
@@ -446,25 +446,25 @@ export function DashboardPage() {
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-[#E8EBEF] bg-[#FAFBFC]">
-                    <th className="px-5 py-2.5 text-[11px] font-medium uppercase tracking-[0.05em] text-[#778190]">
+                  <tr className="border-b border-border-subtle bg-surface-elevated">
+                    <th className="px-5 py-2.5 text-[11px] font-medium uppercase tracking-[0.05em] text-ink-muted">
                       Profissional
                     </th>
-                    <th className="px-4 py-2.5 text-[11px] font-medium uppercase tracking-[0.05em] text-[#778190]">
+                    <th className="px-4 py-2.5 text-[11px] font-medium uppercase tracking-[0.05em] text-ink-muted">
                       Projeto / Cliente
                     </th>
-                    <th className="px-4 py-2.5 text-[11px] font-medium uppercase tracking-[0.05em] text-[#778190] w-[140px]">
+                    <th className="px-4 py-2.5 text-[11px] font-medium uppercase tracking-[0.05em] text-ink-muted w-[140px]">
                       Dedicação
                     </th>
-                    <th className="px-4 py-2.5 text-[11px] font-medium uppercase tracking-[0.05em] text-[#778190]">
+                    <th className="px-4 py-2.5 text-[11px] font-medium uppercase tracking-[0.05em] text-ink-muted">
                       Período
                     </th>
-                    <th className="px-5 py-2.5 text-[11px] font-medium uppercase tracking-[0.05em] text-[#778190] text-right">
+                    <th className="px-5 py-2.5 text-[11px] font-medium uppercase tracking-[0.05em] text-ink-muted text-right">
                       Status
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E8EBEF]">
+                <tbody className="divide-y divide-border-subtle">
                   {query.data.alocacoes.map((aloc) => {
                     const colaborador = query.data.colaboradoresMap.get(aloc.colaboradorId)
                     const empresa = query.data.empresasMap.get(aloc.empresaId)
@@ -472,31 +472,31 @@ export function DashboardPage() {
                     return (
                       <tr
                         key={aloc.id}
-                        className="hover:bg-[#F7F8FA] transition-colors"
+                        className="hover:bg-canvas transition-colors"
                       >
                         <td className="px-5 py-3">
                           <div className="flex items-center gap-2.5 min-w-0">
                             <Avatar name={nomeColab} size="sm" />
                             <div className="min-w-0">
-                              <p className="text-[13px] font-medium text-[#17202D] truncate">
+                              <p className="text-[13px] font-medium text-ink truncate">
                                 {nomeColab}
                               </p>
-                              <p className="text-[12px] text-[#778190] truncate">{aloc.funcao}</p>
+                              <p className="text-[12px] text-ink-muted truncate">{aloc.funcao}</p>
                             </div>
                           </div>
                         </td>
                         <td className="px-4 py-3">
-                          <p className="text-[13px] font-medium text-[#17202D] truncate">
+                          <p className="text-[13px] font-medium text-ink truncate">
                             {aloc.projeto}
                           </p>
-                          <p className="text-[12px] text-[#778190] truncate">
+                          <p className="text-[12px] text-ink-muted truncate">
                             {empresa?.nomeFantasia ?? 'Cliente'}
                           </p>
                         </td>
                         <td className="px-4 py-3">
                           <CapacityBar percentage={aloc.percentualDedicacao} />
                         </td>
-                        <td className="px-4 py-3 text-[12px] text-[#525D6D] tabular-nums whitespace-nowrap">
+                        <td className="px-4 py-3 text-[12px] text-ink-secondary tabular-nums whitespace-nowrap">
                           {formatShortDate(aloc.dataInicio)} — {formatShortDate(aloc.dataFimPrevista)}
                         </td>
                         <td className="px-5 py-3 text-right">
@@ -531,7 +531,7 @@ export function DashboardPage() {
                 description={`Nenhuma alocação ativa possui término previsto nos próximos ${diasAviso} dias.`}
               />
             ) : (
-              <ul className="divide-y divide-[#E8EBEF]">
+              <ul className="divide-y divide-border-subtle">
                 {resumo.alocacoesProximasVencimento.map((item) => {
                   const dias = daysUntil(item.dataFimPrevista)
                   const tone: BadgeTone = dias <= 7 ? 'conflict' : dias <= 15 ? 'partial' : 'neutral'
@@ -539,13 +539,13 @@ export function DashboardPage() {
                     <li key={item.alocacaoId} className="py-3 first:pt-1 last:pb-1">
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
-                          <p className="text-[13px] font-medium text-[#17202D] truncate">
+                          <p className="text-[13px] font-medium text-ink truncate">
                             {item.colaboradorNome}
                           </p>
-                          <p className="text-[12px] text-[#778190] truncate mt-0.5">
+                          <p className="text-[12px] text-ink-muted truncate mt-0.5">
                             {item.projeto} · {item.empresaNomeFantasia}
                           </p>
-                          <p className="text-[11px] text-[#98A1AE] tabular-nums mt-1">
+                          <p className="text-[11px] text-ink-subtle tabular-nums mt-1">
                             Previsto para {formatDate(item.dataFimPrevista)}
                           </p>
                         </div>
@@ -584,17 +584,17 @@ function KpiCard({
 }: KpiCardProps) {
   const iconTone =
     accent === 'available'
-      ? 'text-[#2F6F5E] bg-[#ECF4F1]'
+      ? 'text-state-available bg-state-available-bg'
       : accent === 'partial'
-        ? 'text-[#9A6700] bg-[#FEF6E6]'
+        ? 'text-state-partial bg-state-partial-bg'
         : accent === 'brand'
-          ? 'text-[#344B67] bg-[#EEF2F6]'
-          : 'text-[#525D6D] bg-[#F2F4F7]'
+          ? 'text-brand bg-brand-soft'
+          : 'text-ink-secondary bg-surface-subtle'
 
   return (
-    <Card className="p-4 flex flex-col justify-between gap-3 hover:border-[#D5DBE2] transition-colors">
+    <Card className="p-4 flex flex-col justify-between gap-3 hover:border-border-strong transition-colors">
       <div className="flex items-start justify-between gap-2">
-        <span className="text-[12px] font-medium text-[#778190] leading-snug">{label}</span>
+        <span className="text-[12px] font-medium text-ink-muted leading-snug">{label}</span>
         <span className={`w-7 h-7 rounded-[6px] flex items-center justify-center shrink-0 ${iconTone}`}>
           <Icon className="w-3.5 h-3.5" strokeWidth={1.75} />
         </span>
@@ -603,11 +603,11 @@ function KpiCard({
         {loading ? (
           <Skeleton className="h-7 w-12 mb-1" />
         ) : (
-          <p className="text-[24px] font-semibold text-[#17202D] tracking-[-0.025em] tabular-nums leading-none">
+          <p className="text-[24px] font-semibold text-ink tracking-[-0.025em] tabular-nums leading-none">
             {value ?? 0}
           </p>
         )}
-        <p className="text-[11px] text-[#98A1AE] mt-1.5 truncate">{subtitle}</p>
+        <p className="text-[11px] text-ink-subtle mt-1.5 truncate">{subtitle}</p>
       </div>
     </Card>
   )
@@ -626,30 +626,30 @@ function CapacityDistribution({ resumo }: { resumo: DashboardResumo }) {
     {
       label: 'Totalmente alocados',
       value: resumo.colaboradoresTotalmenteAlocados,
-      color: 'bg-[#344B67]',
+      color: 'bg-brand',
     },
     {
       label: 'Parcialmente alocados',
       value: resumo.colaboradoresParcialmenteAlocados,
-      color: 'bg-[#547B72]',
+      color: 'bg-accent',
     },
     {
       label: 'Disponíveis (bench)',
       value: resumo.colaboradoresDisponiveis,
-      color: 'bg-[#CBD5E1]',
+      color: 'bg-capacity-bench',
     },
   ]
 
   return (
     <div className="space-y-3">
-      <div className="h-3 w-full rounded-[6px] bg-[#F2F4F7] overflow-hidden flex">
+      <div className="h-3 w-full rounded-[6px] bg-surface-subtle overflow-hidden flex">
         {segments.map((seg) => {
           const width = pct(seg.value)
           if (width <= 0) return null
           return (
             <div
               key={seg.label}
-              className={`${seg.color} h-full transition-all duration-300 border-r border-white last:border-r-0`}
+              className={`${seg.color} h-full transition-all duration-300 border-r border-surface last:border-r-0`}
               style={{ width: `${width}%` }}
               title={`${seg.label}: ${seg.value}`}
             />
@@ -661,8 +661,8 @@ function CapacityDistribution({ resumo }: { resumo: DashboardResumo }) {
         {segments.map((seg) => (
           <div key={seg.label} className="flex items-center gap-2 text-[12px]">
             <span className={`w-2.5 h-2.5 rounded-[3px] ${seg.color}`} aria-hidden="true" />
-            <span className="text-[#525D6D]">{seg.label}</span>
-            <span className="font-semibold text-[#17202D] tabular-nums">{seg.value}</span>
+            <span className="text-ink-secondary">{seg.label}</span>
+            <span className="font-semibold text-ink tabular-nums">{seg.value}</span>
           </div>
         ))}
       </div>
@@ -683,18 +683,18 @@ function MiniBreakdown({
 
   return (
     <div>
-      <p className="text-[12px] font-medium text-[#778190] mb-3">{title}</p>
+      <p className="text-[12px] font-medium text-ink-muted mb-3">{title}</p>
       {entries.length === 0 ? (
-        <p className="text-[12px] text-[#98A1AE]">Sem registros ainda.</p>
+        <p className="text-[12px] text-ink-subtle">Sem registros ainda.</p>
       ) : (
         <div className="space-y-2.5">
           {entries.map((entry) => (
             <div key={entry.label} className="space-y-1">
               <div className="flex items-center justify-between text-[12px]">
-                <span className="text-[#525D6D]">{entry.label}</span>
-                <span className="font-medium text-[#17202D] tabular-nums">{entry.value}</span>
+                <span className="text-ink-secondary">{entry.label}</span>
+                <span className="font-medium text-ink tabular-nums">{entry.value}</span>
               </div>
-              <div className="h-1.5 bg-[#EDF0F3] rounded-full overflow-hidden">
+              <div className="h-1.5 bg-surface-track rounded-full overflow-hidden">
                 <div
                   className={`h-full ${barColor} rounded-full transition-all duration-300`}
                   style={{ width: `${(entry.value / max) * 100}%` }}
