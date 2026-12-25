@@ -52,6 +52,17 @@ public class DashboardService {
         Map<String, Long> porSenioridade = mapearContagens(colaboradorRepository.contarAtivosPorSenioridade());
         Map<String, Long> porStatus = mapearContagens(candidatoRepository.contarPorStatus());
 
+        long parcialmenteAlocados = 0L;
+        long totalmenteAlocados = 0L;
+        for (Object[] linha : alocacaoRepository.somarDedicacaoAtivaPorColaborador()) {
+            long soma = ((Number) linha[1]).longValue();
+            if (soma >= 100L) {
+                totalmenteAlocados++;
+            } else if (soma > 0L) {
+                parcialmenteAlocados++;
+            }
+        }
+
         LocalDate hoje = LocalDate.now();
         List<AlocacaoVencendoDTO> vencendo = alocacaoRepository
                 .findAlocacoesAtivasVencendoAte(hoje, hoje.plusDays(diasAviso))
@@ -79,7 +90,9 @@ public class DashboardService {
                 alocacoesPlanejadas,
                 porSenioridade,
                 porStatus,
-                vencendo
+                vencendo,
+                parcialmenteAlocados,
+                totalmenteAlocados
         );
     }
 

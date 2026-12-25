@@ -15,6 +15,8 @@ public record DashboardResumoResponseDTO(
         long alocacoesPlanejadas,
         Map<String, Long> colaboradoresPorSenioridade,
         Map<String, Long> candidatosPorStatus,
-        List<AlocacaoVencendoDTO> alocacoesProximasVencimento
+        List<AlocacaoVencendoDTO> alocacoesProximasVencimento,
+        long colaboradoresParcialmenteAlocados,
+        long colaboradoresTotalmenteAlocados
 ) {
 }

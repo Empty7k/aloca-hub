@@ -8,24 +8,33 @@ import io.github.empty7k.alocahub.entity.ColaboradorEntity;
 import io.github.empty7k.alocahub.entity.LinguagemEntity;
 import io.github.empty7k.alocahub.entity.TrilhaEntity;
 import io.github.empty7k.alocahub.enums.AcaoAuditoria;
+import io.github.empty7k.alocahub.enums.Senioridade;
 import io.github.empty7k.alocahub.enums.StatusCandidato;
 import io.github.empty7k.alocahub.enums.StatusColaborador;
 import io.github.empty7k.alocahub.exception.RecursoJaExisteException;
 import io.github.empty7k.alocahub.exception.RecursoNaoEncontradoException;
 import io.github.empty7k.alocahub.mapper.ColaboradorMapper;
+import io.github.empty7k.alocahub.repository.AlocacaoRepository;
 import io.github.empty7k.alocahub.repository.CandidatoRepository;
 import io.github.empty7k.alocahub.repository.CargoRepository;
 import io.github.empty7k.alocahub.repository.ColaboradorRepository;
 import io.github.empty7k.alocahub.repository.LinguagemRepository;
 import io.github.empty7k.alocahub.repository.TrilhaRepository;
+import jakarta.persistence.criteria.Join;
+import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -35,6 +44,7 @@ import java.util.UUID;
 public class ColaboradorService {
 
     private final ColaboradorRepository colaboradorRepository;
+    private final AlocacaoRepository alocacaoRepository;
     private final CargoRepository cargoRepository;
     private final TrilhaRepository trilhaRepository;
     private final CandidatoRepository candidatoRepository;
@@ -78,23 +88,61 @@ public class ColaboradorService {
 
     @Transactional(readOnly = true)
     public ColaboradorResponseDTO buscarPorId(UUID id) {
-        return ColaboradorMapper.toResponseDTO(buscarEntidadePorId(id));
+        ColaboradorEntity entidade = buscarEntidadePorId(id);
+        int ocupacao = buscarOcupacoesAtivas(List.of(id)).getOrDefault(id, 0);
+        return ColaboradorMapper.toResponseDTO(entidade, ocupacao);
     }
 
     @Transactional(readOnly = true)
     public Page<ColaboradorResponseDTO> listar(String nome, StatusColaborador status, Pageable pageable) {
-        boolean temNome = nome != null && !nome.isBlank();
-        Page<ColaboradorEntity> page;
-        if (temNome && status != null) {
-            page = colaboradorRepository.listarAtivosPorNomeEStatus(nome.strip(), status, pageable);
-        } else if (temNome) {
-            page = colaboradorRepository.listarAtivosPorNome(nome.strip(), pageable);
-        } else if (status != null) {
-            page = colaboradorRepository.listarAtivosPorStatus(status, pageable);
-        } else {
-            page = colaboradorRepository.listarAtivos(pageable);
-        }
-        return page.map(ColaboradorMapper::toResponseDTO);
+        return listar(nome, status, null, null, null, null, pageable);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<ColaboradorResponseDTO> listar(
+            String nome,
+            StatusColaborador status,
+            Senioridade senioridade,
+            Integer cargoId,
+            Integer trilhaId,
+            Integer linguagemId,
+            Pageable pageable) {
+        Specification<ColaboradorEntity> spec = (root, query, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            if (nome != null && !nome.isBlank()) {
+                predicates.add(cb.like(
+                        cb.lower(root.get("nome")),
+                        "%" + nome.strip().toLowerCase(Locale.ROOT) + "%"));
+            }
+            if (status != null) {
+                predicates.add(cb.equal(root.get("status"), status));
+            }
+            if (senioridade != null) {
+                predicates.add(cb.equal(root.get("senioridade"), senioridade));
+            }
+            if (cargoId != null) {
+                predicates.add(cb.equal(root.get("cargo").get("id"), cargoId));
+            }
+            if (trilhaId != null) {
+                predicates.add(cb.equal(root.get("trilha").get("id"), trilhaId));
+            }
+            if (linguagemId != null) {
+                Join<ColaboradorEntity, LinguagemEntity> linguagemJoin = root.join("linguagens");
+                predicates.add(cb.equal(linguagemJoin.get("id"), linguagemId));
+                if (query != null) {
+                    query.distinct(true);
+                }
+            }
+            if (query != null && query.getResultType() != Long.class && query.getResultType() != long.class) {
+                query.orderBy(cb.asc(cb.lower(root.get("nome"))));
+            }
+            return cb.and(predicates.toArray(new Predicate[0]));
+        };
+
+        Page<ColaboradorEntity> page = colaboradorRepository.findAll(spec, pageable);
+        List<UUID> ids = page.getContent().stream().map(ColaboradorEntity::getId).toList();
+        Map<UUID, Integer> ocupacoes = buscarOcupacoesAtivas(ids);
+        return page.map(c -> ColaboradorMapper.toResponseDTO(c, ocupacoes.getOrDefault(c.getId(), 0)));
     }
 
     public ColaboradorResponseDTO atualizar(UUID id, ColaboradorRequestDTO request) {
@@ -168,5 +216,20 @@ public class ColaboradorService {
 
     private String normalizarOpcional(String valor) {
         return (valor == null || valor.isBlank()) ? null : valor.strip();
+    }
+
+    private Map<UUID, Integer> buscarOcupacoesAtivas(List<UUID> colaboradorIds) {
+        if (colaboradorIds == null || colaboradorIds.isEmpty()) {
+            return Map.of();
+        }
+        List<Object[]> linhas = alocacaoRepository.somarDedicacaoAtivaPorColaboradores(colaboradorIds);
+        if (linhas == null || linhas.isEmpty()) {
+            return Map.of();
+        }
+        Map<UUID, Integer> mapa = new HashMap<>();
+        for (Object[] linha : linhas) {
+            mapa.put((UUID) linha[0], ((Number) linha[1]).intValue());
+        }
+        return mapa;
     }
 }
