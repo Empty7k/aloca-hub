@@ -1,5 +1,6 @@
 package io.github.empty7k.alocahub.ai;
 
+import io.github.empty7k.alocahub.config.AiConfig;
 import io.github.empty7k.alocahub.dto.ai.AiAskRequestDTO;
 import io.github.empty7k.alocahub.dto.ai.AiAskResponseDTO;
 import io.github.empty7k.alocahub.dto.ai.AiFonteDTO;
@@ -11,6 +12,7 @@ import io.github.empty7k.alocahub.service.AuditoriaService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.metadata.Usage;
+import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.prompt.PromptTemplate;
 import org.springframework.ai.document.Document;
@@ -52,19 +54,19 @@ public class AiRagService {
             na base para responder com segurança. Não invente nomes, habilidades, datas, projetos ou IDs.
             """);
 
-    private final ObjectProvider<ChatClient> chatClientProvider;
+    private final ObjectProvider<ChatModel> chatModelProvider;
     private final ObjectProvider<VectorStore> vectorStoreProvider;
     private final AuditoriaService auditoriaService;
     private final double similarityThreshold;
     private final int defaultTopK;
 
     public AiRagService(
-            ObjectProvider<ChatClient> chatClientProvider,
+            ObjectProvider<ChatModel> chatModelProvider,
             ObjectProvider<VectorStore> vectorStoreProvider,
             AuditoriaService auditoriaService,
             @Value("${alocahub.ai.rag.similarity-threshold:0.45}") double similarityThreshold,
             @Value("${alocahub.ai.rag.default-top-k:5}") int defaultTopK) {
-        this.chatClientProvider = chatClientProvider;
+        this.chatModelProvider = chatModelProvider;
         this.vectorStoreProvider = vectorStoreProvider;
         this.auditoriaService = auditoriaService;
         this.similarityThreshold = similarityThreshold;
@@ -72,12 +74,15 @@ public class AiRagService {
     }
 
     public AiAskResponseDTO perguntar(AiAskRequestDTO request) {
-        ChatClient chatClient = chatClientProvider.getIfAvailable();
+        ChatModel chatModel = chatModelProvider.getIfAvailable();
         VectorStore vectorStore = vectorStoreProvider.getIfAvailable();
-        if (chatClient == null || vectorStore == null) {
+        if (chatModel == null || vectorStore == null) {
             throw new ServicoIndisponivelException(
                     "Assistente de IA indisponível neste ambiente. Configure Ollama ou OpenAI.");
         }
+        ChatClient chatClient = ChatClient.builder(chatModel)
+                .defaultSystem(AiConfig.DEFAULT_SYSTEM_PROMPT)
+                .build();
 
         boolean podeAcessarRecrutamento = usuarioPossuiAcessoRecrutamento();
         TipoDocumentoAi tipoFiltro = validarTipoOpcional(request.tipo());

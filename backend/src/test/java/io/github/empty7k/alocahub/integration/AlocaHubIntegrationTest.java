@@ -705,6 +705,31 @@ class AlocaHubIntegrationTest {
 
     @Test
     void deveIndexarEResponderViaRagComFontesERecusarForaDoDominio() throws Exception {
+        // Cria registros próprios para não depender da ordem de execução dos demais testes
+        MvcResult cargoRes = mockMvc.perform(post("/cargos")
+                        .header("Authorization", bearerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nome\":\"Especialista Java RAG IT\"}"))
+                .andExpect(status().isCreated())
+                .andReturn();
+        int cargoId = objectMapper.readTree(cargoRes.getResponse().getContentAsString()).get("id").asInt();
+
+        mockMvc.perform(post("/colaboradores")
+                        .header("Authorization", bearerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "nome": "Elena Java RAG",
+                                  "emailCorporativo": "elena.rag@alocahub.local",
+                                  "cargoId": %d,
+                                  "trilhaId": 2,
+                                  "senioridade": "SENIOR",
+                                  "dataAdmissao": "2026-01-10",
+                                  "linguagemIds": [4]
+                                }
+                                """.formatted(cargoId)))
+                .andExpect(status().isCreated());
+
         mockMvc.perform(post("/api/ai/reindexar")
                         .header("Authorization", bearerToken))
                 .andExpect(status().isOk())

@@ -12,7 +12,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.metadata.ChatResponseMetadata;
 import org.springframework.ai.chat.metadata.DefaultUsage;
@@ -44,7 +43,7 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class AiRagServiceTest {
 
-    @Mock private ObjectProvider<ChatClient> chatClientProvider;
+    @Mock private ObjectProvider<ChatModel> chatModelProvider;
     @Mock private ObjectProvider<VectorStore> vectorStoreProvider;
     @Mock private ChatModel chatModel;
     @Mock private VectorStore vectorStore;
@@ -62,13 +61,13 @@ class AiRagServiceTest {
     }
 
     private AiRagService criarService() {
-        return new AiRagService(chatClientProvider, vectorStoreProvider, auditoriaService, 0.45, 5);
+        return new AiRagService(chatModelProvider, vectorStoreProvider, auditoriaService, 0.45, 5);
     }
 
     @Test
     void deveRetornarRespostaFundamentadaComFontesETokens() {
         autenticar("ROLE_GESTOR");
-        when(chatClientProvider.getIfAvailable()).thenReturn(ChatClient.builder(chatModel).build());
+        when(chatModelProvider.getIfAvailable()).thenReturn(chatModel);
         when(vectorStoreProvider.getIfAvailable()).thenReturn(vectorStore);
 
         Document doc = Document.builder()
@@ -109,7 +108,7 @@ class AiRagServiceTest {
     @Test
     void deveRecusarSemInventarQuandoContextoVazio() {
         autenticar("ROLE_ADMIN");
-        when(chatClientProvider.getIfAvailable()).thenReturn(ChatClient.builder(chatModel).build());
+        when(chatModelProvider.getIfAvailable()).thenReturn(chatModel);
         when(vectorStoreProvider.getIfAvailable()).thenReturn(vectorStore);
         when(vectorStore.similaritySearch(any(SearchRequest.class))).thenReturn(List.of());
 
@@ -132,7 +131,7 @@ class AiRagServiceTest {
     @Test
     void deveBloquearVisualizadorParaCandidatoEValidarEntradas() {
         autenticar("ROLE_VISUALIZADOR");
-        when(chatClientProvider.getIfAvailable()).thenReturn(ChatClient.builder(chatModel).build());
+        when(chatModelProvider.getIfAvailable()).thenReturn(chatModel);
         when(vectorStoreProvider.getIfAvailable()).thenReturn(vectorStore);
 
         assertThatThrownBy(() -> criarService().perguntar(
@@ -150,7 +149,7 @@ class AiRagServiceTest {
 
     @Test
     void deveRetornar503QuandoProvedorIaAusente() {
-        when(chatClientProvider.getIfAvailable()).thenReturn(null);
+        when(chatModelProvider.getIfAvailable()).thenReturn(null);
         when(vectorStoreProvider.getIfAvailable()).thenReturn(null);
 
         assertThatThrownBy(() -> criarService().perguntar(
