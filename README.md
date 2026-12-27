@@ -30,7 +30,7 @@ O **AlocaHub** resolve esse problema com uma API back-end segura, auditável e p
 - **Motor de *matching* (score 0–100):** ranqueia candidatos elegíveis e colaboradores `DISPONIVEL` cruzando senioridade, trilha de desenvolvimento e linguagens exigidas pela vaga.
 - **Importação CSV síncrona e assíncrona (`202 Accepted`):** processa lotes de instituições em *thread pool* dedicado com `afterCommit`, persiste relatório de erros linha a linha e mitiga **CSV Injection**.
 - **Segurança de nível produção:** autenticação **JWT HS256** (OAuth2 Resource Server), **RBAC** com 4 perfis, *refresh tokens* opacos armazenados apenas como hash **SHA-256** com rotação e detecção de reuso, BCrypt, **trilha imutável de auditoria LGPD** (`REQUIRES_NEW`), *rate limiting* resiliente com controle explícito de proxy (`RATE_LIMIT_TRUST_PROXY_HEADERS`) e cabeçalhos HTTP defensivos (`X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`).
-- **Banco evolutivo e *soft delete*:** **20 *changesets* Liquibase** (`001`–`020`, incluindo extensão **`pgvector`** e índice HNSW `COSINE_DISTANCE`), exclusão lógica unificada (`@SoftDelete` com timestamp) e índices únicos parciais *case-insensitive*.
+- **Banco evolutivo e *soft delete*:** **21 *changesets* Liquibase** (`001`–`021`, incluindo extensão **`pgvector`**, índice HNSW `COSINE_DISTANCE` e ações de auditoria IA), exclusão lógica unificada (`@SoftDelete` com timestamp) e índices únicos parciais *case-insensitive*.
 - **Observabilidade e operação:** propagação/sanitização de `X-Correlation-Id` no **SLF4J MDC** e em erros `ProblemDetail`, logs JSON estruturados **ECS** nativos do Spring Boot 4 no perfil `prod`, *graceful shutdown*, probes de *liveness/readiness* e `/actuator/metrics` restrito a `ADMIN`.
 - **Containerização e CI/CD:** `Dockerfile` multi-stage (JRE 21 Alpine com usuário não-root `alocahub`), validação ponta a ponta com **Testcontainers (`postgres:18-alpine`)** no GitHub Actions e publicação contínua no **GitHub Container Registry (GHCR)**.
 
@@ -117,6 +117,7 @@ A API é *stateless* e protege todos os recursos (exceto login/refresh/logout, *
 | Vagas e Matching | `/vagas` | CRUD, `PATCH /{id}/fechar` e `GET /{id}/matching` (score 0–100 por senioridade, trilha e linguagens) |
 | Candidaturas | `/candidaturas` | Registro de candidatura (move vaga `ABERTA` → `EM_ANDAMENTO`), listagem paginada e `PATCH /{id}/etapa` |
 | Dashboard / KPIs | `/dashboard/resumo` | Taxa de ocupação, *bench*, vagas abertas, distribuições e alocações próximas do vencimento (`?diasAviso=30`) |
+| Assistente IA (RAG) | `/api/ai` | `POST /api/ai/ask` (RAG modular com `RetrievalAugmentationAdvisor`, `allowEmptyContext(false)`, fontes e filtro RBAC) e `POST /api/ai/reindexar` (`ADMIN`/`GESTOR`) |
 
 ### Catálogos Auxiliares
 
@@ -233,7 +234,7 @@ bash ./mvnw -Pcoverage verify
 
 A suíte conta com **mais de 125 testes automatizados** distribuídos entre testes unitários de serviços/segurança/utilitários, testes de camada web (`@WebMvcTest`) e testes de integração ponta a ponta (`AlocaHubIntegrationTest`) com **Testcontainers (`pgvector/pgvector:pg18`)** validando:
 
-- migrações Liquibase `001`–`020`, índice vetorial HNSW (`COSINE_DISTANCE`) e `PgVectorStore`;
+- migrações Liquibase `001`–`021`, índice vetorial HNSW (`COSINE_DISTANCE`), `PgVectorStore` e RAG modular (`/api/ai/ask` e `/api/ai/reindexar`);
 - autenticação JWT, rotação de *refresh tokens*, detecção de reuso e auditoria LGPD;
 - *soft delete* com recriação e unicidade *case-insensitive*;
 - importação CSV síncrona e assíncrona com persistência de erros;

@@ -78,3 +78,7 @@ databaseChangeLog:
   - include:
       file: changes/020-habilitar-pgvector-e-vector-store.sql
       relativeToChangelogFile: true
+
+  - include:
+      file: changes/021-expandir-acoes-auditoria-ia.sql
+      relativeToChangelogFile: true

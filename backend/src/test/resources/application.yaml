@@ -74,3 +74,9 @@ security:
   bootstrap:
     admin-email: ""
     admin-password: ""
+
+alocahub:
+  ai:
+    rag:
+      similarity-threshold: 0.45
+      default-top-k: 5

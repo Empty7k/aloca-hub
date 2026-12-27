@@ -176,6 +176,8 @@ public class SecurityConfig {
                         .requestMatchers("/actuator/metrics", "/actuator/metrics/**").hasRole("ADMIN")
                         .requestMatchers("/auth/usuarios/**", "/auditoria/**").hasRole("ADMIN")
                         .requestMatchers("/auth/me", "/auth/me/**").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/api/ai/ask").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/api/ai/reindexar").hasAnyRole("ADMIN", "GESTOR")
                         .requestMatchers(HttpMethod.GET,
                                 "/cargos/**", "/cursos/**", "/instituicoes/**", "/linguagens/**", "/trilhas/**"
                         ).authenticated()

@@ -10,5 +10,8 @@ public enum AcaoAuditoria {
     EXCLUIR,
     ALTERAR_SENHA,
     ALTERAR_STATUS,
-    ENCERRAR
+    ENCERRAR,
+    CONSULTAR_IA,
+    REINDEXAR_IA,
+    EXECUTAR_FERRAMENTA_IA
 }
