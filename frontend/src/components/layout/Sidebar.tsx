@@ -1,6 +1,7 @@
 import { NavLink } from 'react-router-dom'
 import {
   LayoutDashboard,
+  MessageSquareText,
   Users,
   Building2,
   CalendarRange,
@@ -32,7 +33,10 @@ interface NavGroup {
 const NAV_GROUPS: NavGroup[] = [
   {
     title: 'Visão geral',
-    items: [{ label: 'Dashboard', to: '/', icon: LayoutDashboard }],
+    items: [
+      { label: 'Dashboard', to: '/', icon: LayoutDashboard },
+      { label: 'Assistente IA', to: '/assistente', icon: MessageSquareText },
+    ],
   },
   {
     title: 'Operação',

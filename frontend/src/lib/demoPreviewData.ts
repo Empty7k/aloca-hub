@@ -1,8 +1,14 @@
 import type {
+  AiAskRequest,
+  AiAskResponse,
+  AiSimulacaoAlocacao,
+  AiSimulacaoAlocacaoRequest,
   Alocacao,
+  CatalogoItem,
   Colaborador,
   DashboardResumo,
   Empresa,
+  Instituicao,
   UsuarioMe,
   Vaga,
 } from '../types/api'
@@ -242,5 +248,157 @@ export function getPreviewDashboard(diasAviso: number): DashboardResumo {
     alocacoesProximasVencimento: vencendo,
     colaboradoresParcialmenteAlocados: 1,
     colaboradoresTotalmenteAlocados: 1,
+  }
+}
+
+export const PREVIEW_CARGOS: CatalogoItem[] = [
+  { id: 1, nome: 'Pessoa Desenvolvedora Backend' },
+  { id: 2, nome: 'Tech Lead' },
+  { id: 3, nome: 'Engenheiro(a) de Dados' },
+  { id: 4, nome: 'Pessoa Desenvolvedora Fullstack' },
+]
+
+export const PREVIEW_TRILHAS: CatalogoItem[] = [
+  { id: 2, nome: 'Backend' },
+  { id: 3, nome: 'Fullstack' },
+  { id: 5, nome: 'Cloud & DevOps' },
+  { id: 7, nome: 'Dados & Analytics' },
+]
+
+export const PREVIEW_LINGUAGENS: CatalogoItem[] = [
+  { id: 4, nome: 'Java' },
+  { id: 5, nome: 'TypeScript' },
+  { id: 10, nome: 'Python' },
+  { id: 13, nome: 'Go' },
+]
+
+export const PREVIEW_CURSOS: CatalogoItem[] = [
+  { id: 1, nome: 'Ciência da Computação' },
+  { id: 2, nome: 'Engenharia de Software' },
+  { id: 3, nome: 'Sistemas de Informação' },
+]
+
+export const PREVIEW_INSTITUICOES: Instituicao[] = [
+  { id: 1, nome: 'Universidade de São Paulo', cidade: 'São Paulo', uf: 'SP' },
+  { id: 2, nome: 'Universidade Federal de Minas Gerais', cidade: 'Belo Horizonte', uf: 'MG' },
+]
+
+export function getPreviewSimulacao(req: AiSimulacaoAlocacaoRequest): AiSimulacaoAlocacao {
+  const colab = PREVIEW_COLABORADORES.find((c) => c.id === req.colaboradorId) ?? PREVIEW_COLABORADORES[2]
+  const emp = PREVIEW_EMPRESAS.find((e) => e.id === req.empresaId) ?? PREVIEW_EMPRESAS[1]
+  const picoAtual = colab.ocupacaoAtualPercentual
+  const picoProjetado = picoAtual + req.percentualDedicacao
+  const viavel = emp.ativa && colab.status !== 'INATIVO' && picoProjetado <= 100
+  const alertas: string[] = []
+  if (picoProjetado > 100) {
+    alertas.push(
+      `Conflito de capacidade: o pico projetado (${picoProjetado}%) excede o limite de 100% no período informado.`,
+    )
+  } else if (picoProjetado >= 90) {
+    alertas.push(`Atenção: o colaborador ficará com alta ocupação (${picoProjetado}%).`)
+  }
+  if (!req.dataFimPrevista) {
+    alertas.push('Alocação sem data fim prevista: compromete capacidade por tempo indeterminado.')
+  }
+
+  return {
+    viavel,
+    requerConfirmacaoManual: true,
+    efetivada: false,
+    colaboradorId: colab.id,
+    colaboradorNome: colab.nome,
+    empresaId: emp.id,
+    empresaNome: emp.nomeFantasia,
+    projeto: req.projeto,
+    funcao: req.funcao,
+    percentualDedicacao: req.percentualDedicacao,
+    dataInicio: req.dataInicio,
+    dataFimPrevista: req.dataFimPrevista,
+    picoOcupacaoAtualPercentual: picoAtual,
+    picoOcupacaoProjetadoPercentual: picoProjetado,
+    capacidadeRestanteAposSimulacaoPercentual: Math.max(0, 100 - picoProjetado),
+    alertas,
+    conflitos: [],
+  }
+}
+
+export function getPreviewAiAsk(req: AiAskRequest): AiAskResponse {
+  const normalized = req.pergunta.toLowerCase()
+  const foraDoDominio =
+    normalized.includes('bolo') || normalized.includes('receita') || normalized.includes('clima')
+
+  if (foraDoDominio) {
+    return {
+      resposta:
+        'Não foram encontrados registros relevantes na base do AlocaHub para responder com segurança. Reformule a pergunta com foco em colaboradores, vagas ou disponibilidade.',
+      fundamentada: false,
+      fontes: [],
+      latenciaMs: 92,
+      tokensEntrada: 68,
+      tokensSaida: 28,
+      tokensTotal: 96,
+      ferramentasAcionadas: [],
+      simulacoes: [],
+    }
+  }
+
+  const querSimular = normalized.includes('simul')
+  const simulacoes =
+    querSimular && req.habilitarFerramentas !== false
+      ? [
+          getPreviewSimulacao({
+            colaboradorId: PREVIEW_COLABORADORES[2].id,
+            empresaId: PREVIEW_EMPRESAS[1].id,
+            projeto: 'Motor de Liquidação v2',
+            funcao: 'Engenheiro Backend Java',
+            percentualDedicacao: 60,
+            dataInicio: addDaysIso(7),
+            dataFimPrevista: addDaysIso(97),
+          }),
+        ]
+      : []
+
+  return {
+    resposta:
+      'No modo preview local, Gabriel Martins Rocha (Sênior, trilha Backend, Java e Go) está 100% disponível no bench e atende aos critérios solicitados.',
+    fundamentada: true,
+    fontes: [
+      {
+        documentId: 'preview-doc-gabriel',
+        tipo: 'COLABORADOR',
+        entidadeId: PREVIEW_COLABORADORES[2].id,
+        titulo: PREVIEW_COLABORADORES[2].nome,
+        score: 0.91,
+        metadados: {
+          senioridade: 'SENIOR',
+          status: 'DISPONIVEL',
+          trilha: 'Backend',
+          ocupacaoPercentual: 0,
+        },
+      },
+      {
+        documentId: 'preview-doc-vaga-java',
+        tipo: 'VAGA',
+        entidadeId: PREVIEW_VAGAS[1].id,
+        titulo: PREVIEW_VAGAS[1].titulo,
+        score: 0.84,
+        metadados: {
+          senioridade: 'SENIOR',
+          status: 'EM_ANDAMENTO',
+          trilha: 'Backend',
+        },
+      },
+    ],
+    latenciaMs: 184,
+    tokensEntrada: 210,
+    tokensSaida: 64,
+    tokensTotal: 274,
+    ferramentasAcionadas:
+      req.habilitarFerramentas === false
+        ? []
+        : querSimular
+          ? ['consultarDisponibilidadeColaborador', 'simularAlocacao']
+          : ['consultarDisponibilidadeColaborador'],
+    simulacoes,
   }
 }

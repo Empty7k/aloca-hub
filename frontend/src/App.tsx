@@ -7,6 +7,12 @@ import { ToastProvider } from './components/ui/ToastProvider'
 import { AppShell } from './components/layout/AppShell'
 import { LoginPage } from './pages/LoginPage'
 import { DashboardPage } from './pages/DashboardPage'
+import { AssistenteIaPage } from './pages/AssistenteIaPage'
+import { ProfissionaisPage } from './pages/ProfissionaisPage'
+import { ClientesPage } from './pages/ClientesPage'
+import { AlocacoesPage } from './pages/AlocacoesPage'
+import { VagasPage } from './pages/VagasPage'
+import { CatalogosPage } from './pages/CatalogosPage'
 import { ModulePlaceholderPage } from './pages/ModulePlaceholderPage'
 import type { PerfilUsuario } from './types/api'
 
@@ -69,46 +75,11 @@ export function App() {
                   }
                 >
                   <Route index element={<DashboardPage />} />
-                  <Route
-                    path="/profissionais"
-                    element={
-                      <ModulePlaceholderPage
-                        title="Profissionais"
-                        phase="10B"
-                        description="Tabela filtrável por senioridade, cargo, trilha e tecnologia, com ocupação atual e painel lateral de detalhes."
-                      />
-                    }
-                  />
-                  <Route
-                    path="/clientes"
-                    element={
-                      <ModulePlaceholderPage
-                        title="Clientes"
-                        phase="10B"
-                        description="Gestão de empresas clientes com validação real de CNPJ, status e projetos associados."
-                      />
-                    }
-                  />
-                  <Route
-                    path="/alocacoes"
-                    element={
-                      <ModulePlaceholderPage
-                        title="Alocações"
-                        phase="10B"
-                        description="Tabela e timeline horizontal de ocupação com validação temporal de capacidade ≤ 100%."
-                      />
-                    }
-                  />
-                  <Route
-                    path="/vagas"
-                    element={
-                      <ModulePlaceholderPage
-                        title="Vagas & Matching"
-                        phase="10C"
-                        description="Gestão de posições em aberto com ranking técnico de compatibilidade (score 0–100)."
-                      />
-                    }
-                  />
+                  <Route path="/assistente" element={<AssistenteIaPage />} />
+                  <Route path="/profissionais" element={<ProfissionaisPage />} />
+                  <Route path="/clientes" element={<ClientesPage />} />
+                  <Route path="/alocacoes" element={<AlocacoesPage />} />
+                  <Route path="/vagas" element={<VagasPage />} />
                   <Route
                     path="/candidatos"
                     element={
@@ -129,16 +100,7 @@ export function App() {
                       />
                     }
                   />
-                  <Route
-                    path="/catalogos"
-                    element={
-                      <ModulePlaceholderPage
-                        title="Catálogos & CSV"
-                        phase="10C"
-                        description="Manutenção de cargos, cursos, instituições, linguagens, trilhas e importação CSV assíncrona."
-                      />
-                    }
-                  />
+                  <Route path="/catalogos" element={<CatalogosPage />} />
                   <Route
                     path="/usuarios"
                     element={

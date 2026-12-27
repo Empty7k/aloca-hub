@@ -9,6 +9,7 @@ import { Badge } from '../ui/Badge'
 
 const ROUTE_TITLES: Record<string, string> = {
   '/': 'Dashboard',
+  '/assistente': 'Assistente IA',
   '/profissionais': 'Profissionais',
   '/clientes': 'Clientes',
   '/alocacoes': 'Alocações',

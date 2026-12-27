@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import {
   Search,
   LayoutDashboard,
+  MessageSquareText,
   Users,
   Building2,
   CalendarRange,
@@ -50,6 +51,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
   const navigationItems = useMemo<CommandItem[]>(() => {
     const base: CommandItem[] = [
       { id: 'nav-dashboard', group: 'Navegação', label: 'Dashboard', to: '/', icon: LayoutDashboard },
+      { id: 'nav-assistente', group: 'Navegação', label: 'Assistente IA', to: '/assistente', icon: MessageSquareText },
       { id: 'nav-profissionais', group: 'Navegação', label: 'Profissionais', to: '/profissionais', icon: Users },
       { id: 'nav-clientes', group: 'Navegação', label: 'Clientes', to: '/clientes', icon: Building2 },
       { id: 'nav-alocacoes', group: 'Navegação', label: 'Alocações', to: '/alocacoes', icon: CalendarRange },
