@@ -133,3 +133,147 @@ export interface Vaga {
   dataFechamento: string | null
   linguagemIds: number[]
 }
+
+export interface CatalogoItem {
+  id: number
+  nome: string
+}
+
+export interface Instituicao {
+  id: number
+  nome: string
+  cidade: string | null
+  uf: string | null
+}
+
+export type StatusImportacao = 'PENDENTE' | 'PROCESSANDO' | 'CONCLUIDA' | 'CONCLUIDA_COM_ERROS' | 'FALHOU'
+
+export interface ImportacaoCsvStatus {
+  id: number
+  nomeArquivo: string
+  status: StatusImportacao
+  dataRecebimento: string
+  dataInicio: string | null
+  dataFim: string | null
+  totalLinhas: number | null
+  totalSucesso: number | null
+  totalErros: number | null
+}
+
+export interface MatchProfissional {
+  id: string
+  nome: string
+  tipo: string
+  senioridade: Senioridade
+  trilhaId: number | null
+  linguagensEmComum: number[]
+  score: number
+}
+
+export interface MatchingVagaResponse {
+  vagaId: string
+  tituloVaga: string
+  candidatos: MatchProfissional[]
+  colaboradoresDisponiveis: MatchProfissional[]
+}
+
+export interface AiFonte {
+  documentId: string
+  tipo: string
+  entidadeId: string
+  titulo: string
+  score: number | null
+  metadados: Record<string, unknown>
+}
+
+export interface AiConflitoAlocacao {
+  alocacaoId: string
+  empresaNome: string
+  projeto: string
+  funcao: string
+  percentualDedicacao: number
+  dataInicio: string
+  dataFimPrevista: string | null
+  status: string
+}
+
+export interface AiSimulacaoAlocacao {
+  viavel: boolean
+  requerConfirmacaoManual: boolean
+  efetivada: boolean
+  colaboradorId: string
+  colaboradorNome: string
+  empresaId: string
+  empresaNome: string
+  projeto: string
+  funcao: string
+  percentualDedicacao: number
+  dataInicio: string
+  dataFimPrevista: string | null
+  picoOcupacaoAtualPercentual: number
+  picoOcupacaoProjetadoPercentual: number
+  capacidadeRestanteAposSimulacaoPercentual: number
+  alertas: string[]
+  conflitos: AiConflitoAlocacao[]
+}
+
+export interface AiAskRequest {
+  pergunta: string
+  tipo?: string | null
+  status?: string | null
+  topK?: number | null
+  habilitarFerramentas?: boolean
+}
+
+export interface AiAskResponse {
+  resposta: string
+  fundamentada: boolean
+  fontes: AiFonte[]
+  latenciaMs: number
+  tokensEntrada: number | null
+  tokensSaida: number | null
+  tokensTotal: number | null
+  ferramentasAcionadas: string[]
+  simulacoes: AiSimulacaoAlocacao[]
+}
+
+export interface AiReindexacaoResponse {
+  colaboradoresIndexados: number
+  candidatosIndexados: number
+  vagasIndexadas: number
+  totalDocumentos: number
+  duracaoMs: number
+}
+
+export interface AiSimulacaoAlocacaoRequest {
+  colaboradorId: string
+  empresaId: string
+  projeto: string
+  funcao: string
+  percentualDedicacao: number
+  dataInicio: string
+  dataFimPrevista: string | null
+}
+
+export interface AlocacaoCreateRequest {
+  colaboradorId: string
+  empresaId: string
+  projeto: string
+  funcao: string
+  percentualDedicacao: number
+  dataInicio: string
+  dataFimPrevista: string | null
+  status?: StatusAlocacao
+  observacoes?: string | null
+}
+
+export interface EmpresaCreateRequest {
+  razaoSocial: string
+  nomeFantasia: string
+  cnpj: string
+  emailContato: string
+  telefone?: string | null
+  cidade: string
+  uf: string
+  ativa?: boolean
+}

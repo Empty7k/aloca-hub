@@ -25,6 +25,8 @@ O **AlocaHub** resolve esse problema com uma API back-end segura, auditável e p
 
 ## Destaques Técnicos
 
+> Para o histórico detalhado etapa por etapa, decisões arquiteturais (ADRs), *trade-offs* e bugs reais corrigidos ao longo da evolução do projeto, consulte [`docs/DECISOES_E_EVOLUCAO.md`](docs/DECISOES_E_EVOLUCAO.md).
+
 - **Arquitetura limpa e padronizada:** organização em camadas com contratos de **Use Cases** por operação, DTOs imutáveis (`record`), validação com Bean Validation + validador real de **CNPJ** e respostas de erro seguindo **RFC 9457 (`ProblemDetail`)**.
 - **Validação temporal de alocações (*sweep-line*):** garante matematicamente que a soma do percentual de dedicação (`ATIVA` + `PLANEJADA`) de um colaborador nunca ultrapasse **100%** em nenhum intervalo de datas.
 - **Motor de *matching* (score 0–100):** ranqueia candidatos elegíveis e colaboradores `DISPONIVEL` cruzando senioridade, trilha de desenvolvimento e linguagens exigidas pela vaga.
@@ -150,11 +152,13 @@ Preencha no `.env`:
 - `JWT_SECRET` (chave aleatória com no mínimo **32 caracteres**);
 - `ADMIN_BOOTSTRAP_EMAIL` e `ADMIN_BOOTSTRAP_PASSWORD` (opcional, cria o primeiro usuário `ADMIN` na inicialização).
 
-### 2A. Subir tudo com Docker Compose (API + PostgreSQL 18)
+### 2A. Subir tudo com Docker Compose (Web React + API + PostgreSQL 18 com pgvector)
 
 ```bash
 docker compose up -d --build
 ```
+
+Após subir, o painel web fica acessível em `http://localhost:3000` (Nginx não-root com proxy `/api/`) e a API em `http://localhost:8080`.
 
 > **Nota:** o Docker Compose inicia com `SPRING_PROFILES_ACTIVE=prod`, onde Swagger UI e OpenAPI vêm **desativados por padrão**. Para explorar a documentação interativa localmente, defina `SWAGGER_UI_ENABLED=true` e `API_DOCS_ENABLED=true` no `.env`.
 
@@ -245,7 +249,7 @@ A suíte conta com **mais de 145 testes automatizados** distribuídos entre test
 
 ## CI/CD e Segurança Contínua
 
-- **CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)):** em `push` e `pull_request` para `main` e `develop`, executa `mvnw -B -Pcoverage verify` (testes com PostgreSQL 18 real via Testcontainers + cobertura **JaCoCo** publicada no *Job Summary* e como artefato), constrói a imagem Docker e executa scan de vulnerabilidades com **Trivy** (`CRITICAL`/`HIGH`).
+- **CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)):** em `push` e `pull_request` para `main` e `develop`, executa `mvnw -B -Pcoverage verify` (testes com PostgreSQL 18 real via Testcontainers + cobertura **JaCoCo** publicada no *Job Summary* e como artefato), constrói a imagem Docker com scan **Trivy** (`CRITICAL`/`HIGH`), e no job `frontend-build` roda `npm ci && npm run typecheck && npm test && npm run build`.
 - **CD ([`.github/workflows/cd.yml`](.github/workflows/cd.yml)):** em `push` para `main`, tags semânticas `v*` ou disparo manual, constrói e publica a imagem multi-stage no **GitHub Container Registry** (`ghcr.io/empty7k/aloca-hub`).
 - **CodeQL ([`.github/workflows/codeql.yml`](.github/workflows/codeql.yml)):** análise estática de segurança (SAST) para Java em `push`/`pull_request` na `main` e agendamento semanal.
 - **Dependabot ([`.github/dependabot.yml`](.github/dependabot.yml)):** verificação semanal automática de atualizações para Maven, Docker e GitHub Actions.

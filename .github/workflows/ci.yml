@@ -110,4 +110,4 @@ jobs:
 
       - name: Install dependencies and build frontend
         working-directory: frontend
-        run: npm ci && npm run build
+        run: npm ci && npm run typecheck && npm test && npm run build
