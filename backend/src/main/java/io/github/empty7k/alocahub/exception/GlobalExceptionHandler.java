@@ -3,6 +3,7 @@ package io.github.empty7k.alocahub.exception;
 import lombok.extern.slf4j.Slf4j;
 import io.github.empty7k.alocahub.security.CorrelationIdFilter;
 import org.slf4j.MDC;
+import org.springframework.ai.model.tool.ToolCallLimitExceededException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -187,6 +188,17 @@ public class GlobalExceptionHandler {
                 HttpStatus.CONFLICT,
                 "Conflito de integridade",
                 "A operação viola uma restrição de integridade dos dados."
+        );
+    }
+
+    @ExceptionHandler(ToolCallLimitExceededException.class)
+    public ResponseEntity<ProblemDetail> tratarLimiteFerramentasExcedido(ToolCallLimitExceededException ex) {
+        log.warn("Limite de chamadas de ferramentas excedido: tool={} limite={}", ex.getToolName(), ex.getLimit());
+
+        return criarProblemDetail(
+                HttpStatus.TOO_MANY_REQUESTS,
+                "Limite de ferramentas excedido",
+                "O assistente atingiu o limite máximo de chamadas de ferramentas permitido para esta consulta."
         );
     }
 

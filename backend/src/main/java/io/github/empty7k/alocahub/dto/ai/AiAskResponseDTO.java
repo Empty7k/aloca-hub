@@ -9,6 +9,19 @@ public record AiAskResponseDTO(
         long latenciaMs,
         Integer tokensEntrada,
         Integer tokensSaida,
-        Integer tokensTotal
+        Integer tokensTotal,
+        List<String> ferramentasAcionadas,
+        List<AiSimulacaoAlocacaoDTO> simulacoes
 ) {
+    public AiAskResponseDTO(
+            String resposta,
+            boolean fundamentada,
+            List<AiFonteDTO> fontes,
+            long latenciaMs,
+            Integer tokensEntrada,
+            Integer tokensSaida,
+            Integer tokensTotal) {
+        this(resposta, fundamentada, fontes, latenciaMs, tokensEntrada, tokensSaida, tokensTotal,
+                List.of(), List.of());
+    }
 }

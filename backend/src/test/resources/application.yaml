@@ -33,6 +33,11 @@ spring:
         dimensions: 768
         index-type: HNSW
         distance-type: COSINE_DISTANCE
+    tools:
+      limits:
+        max-total-tool-calls: 4
+        max-calls-per-tool-default: 2
+        on-limit-exceeded: THROW
 
 management:
   endpoints:

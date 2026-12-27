@@ -71,7 +71,7 @@ flowchart TD
 | --- | --- |
 | Linguagem & Framework | Java 21, Spring Boot 4.2.1, Spring AI 2.0.4, Spring MVC, Spring Data JPA, Hibernate 7 |
 | Segurança | Spring Security, OAuth2 Resource Server (JWT HS256), BCrypt, Refresh Token SHA-256 |
-| Banco de Dados & IA | PostgreSQL 18 (`pgvector` / HNSW), Ollama / OpenAI configurável, Liquibase (`001`–`020`) |
+| Banco de Dados & IA | PostgreSQL 18 (`pgvector` / HNSW), Ollama / OpenAI configurável, Spring AI `2.0.4` (RAG + Tool Calling), Liquibase (`001`–`021`) |
 | Documentação & Erros | OpenAPI 3 / Swagger UI (`springdoc`), RFC 9457 (`ProblemDetail`) |
 | Observabilidade | Spring Boot Actuator, SLF4J MDC (`X-Correlation-Id`), Structured Logging ECS (JSON) |
 | Testes | JUnit 5, Mockito, `@WebMvcTest`, AssertJ, Testcontainers (`postgres:18-alpine`) |
@@ -117,7 +117,7 @@ A API é *stateless* e protege todos os recursos (exceto login/refresh/logout, *
 | Vagas e Matching | `/vagas` | CRUD, `PATCH /{id}/fechar` e `GET /{id}/matching` (score 0–100 por senioridade, trilha e linguagens) |
 | Candidaturas | `/candidaturas` | Registro de candidatura (move vaga `ABERTA` → `EM_ANDAMENTO`), listagem paginada e `PATCH /{id}/etapa` |
 | Dashboard / KPIs | `/dashboard/resumo` | Taxa de ocupação, *bench*, vagas abertas, distribuições e alocações próximas do vencimento (`?diasAviso=30`) |
-| Assistente IA (RAG) | `/api/ai` | `POST /api/ai/ask` (RAG modular com `RetrievalAugmentationAdvisor`, `allowEmptyContext(false)`, fontes e filtro RBAC) e `POST /api/ai/reindexar` (`ADMIN`/`GESTOR`) |
+| Assistente IA (RAG + Tools) | `/api/ai` | `POST /api/ai/ask` (RAG modular + `ToolCallingAdvisor`, `allowEmptyContext(false)`, RBAC via `ToolContext` e limites `spring.ai.tools.limits.*`), `POST /api/ai/simular-alocacao` (`ADMIN`/`GESTOR`/`RECRUTADOR`, somente leitura) e `POST /api/ai/reindexar` (`ADMIN`/`GESTOR`) |
 
 ### Catálogos Auxiliares
 
@@ -232,9 +232,9 @@ bash ./mvnw test
 bash ./mvnw -Pcoverage verify
 ```
 
-A suíte conta com **mais de 125 testes automatizados** distribuídos entre testes unitários de serviços/segurança/utilitários, testes de camada web (`@WebMvcTest`) e testes de integração ponta a ponta (`AlocaHubIntegrationTest`) com **Testcontainers (`pgvector/pgvector:pg18`)** validando:
+A suíte conta com **mais de 145 testes automatizados** distribuídos entre testes unitários de serviços/segurança/utilitários, testes de camada web (`@WebMvcTest`) e testes de integração ponta a ponta (`AlocaHubIntegrationTest`) com **Testcontainers (`pgvector/pgvector:pg18`)** validando:
 
-- migrações Liquibase `001`–`021`, índice vetorial HNSW (`COSINE_DISTANCE`), `PgVectorStore` e RAG modular (`/api/ai/ask` e `/api/ai/reindexar`);
+- migrações Liquibase `001`–`021`, índice vetorial HNSW (`COSINE_DISTANCE`), `PgVectorStore`, RAG modular (`/api/ai/ask`, `/api/ai/reindexar`) e Tool Calling seguro com RBAC via `ToolContext` e limite de chamadas (`429`);
 - autenticação JWT, rotação de *refresh tokens*, detecção de reuso e auditoria LGPD;
 - *soft delete* com recriação e unicidade *case-insensitive*;
 - importação CSV síncrona e assíncrona com persistência de erros;

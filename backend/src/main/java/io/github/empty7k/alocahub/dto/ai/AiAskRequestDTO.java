@@ -16,6 +16,11 @@ public record AiAskRequestDTO(
 
         @Min(value = 1, message = "topK deve ser no mínimo 1.")
         @Max(value = 10, message = "topK deve ser no máximo 10.")
-        Integer topK
+        Integer topK,
+
+        Boolean habilitarFerramentas
 ) {
+    public AiAskRequestDTO(String pergunta, String tipo, String status, Integer topK) {
+        this(pergunta, tipo, status, topK, true);
+    }
 }
