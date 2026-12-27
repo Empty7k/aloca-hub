@@ -4,8 +4,9 @@
 [![Backend CD (GHCR)](https://github.com/Empty7k/aloca-hub/actions/workflows/cd.yml/badge.svg)](https://github.com/Empty7k/aloca-hub/actions/workflows/cd.yml)
 [![CodeQL](https://github.com/Empty7k/aloca-hub/actions/workflows/codeql.yml/badge.svg)](https://github.com/Empty7k/aloca-hub/actions/workflows/codeql.yml)
 ![Java 21](https://img.shields.io/badge/Java-21-007396?logo=openjdk&logoColor=white)
-![Spring Boot 4.1](https://img.shields.io/badge/Spring%20Boot-4.1-6DB33F?logo=springboot&logoColor=white)
-![PostgreSQL 18](https://img.shields.io/badge/PostgreSQL-18-4169E1?logo=postgresql&logoColor=white)
+![Spring Boot 4.2](https://img.shields.io/badge/Spring%20Boot-4.2-6DB33F?logo=springboot&logoColor=white)
+![Spring AI 2.0](https://img.shields.io/badge/Spring%20AI-2.0-6DB33F?logo=spring&logoColor=white)
+![PostgreSQL 18 + pgvector](https://img.shields.io/badge/PostgreSQL%2018-pgvector-4169E1?logo=postgresql&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&logoColor=white)
 ![OpenAPI 3](https://img.shields.io/badge/OpenAPI-3-6BA539?logo=openapiinitiative&logoColor=white)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
@@ -29,7 +30,7 @@ O **AlocaHub** resolve esse problema com uma API back-end segura, auditável e p
 - **Motor de *matching* (score 0–100):** ranqueia candidatos elegíveis e colaboradores `DISPONIVEL` cruzando senioridade, trilha de desenvolvimento e linguagens exigidas pela vaga.
 - **Importação CSV síncrona e assíncrona (`202 Accepted`):** processa lotes de instituições em *thread pool* dedicado com `afterCommit`, persiste relatório de erros linha a linha e mitiga **CSV Injection**.
 - **Segurança de nível produção:** autenticação **JWT HS256** (OAuth2 Resource Server), **RBAC** com 4 perfis, *refresh tokens* opacos armazenados apenas como hash **SHA-256** com rotação e detecção de reuso, BCrypt, **trilha imutável de auditoria LGPD** (`REQUIRES_NEW`), *rate limiting* resiliente com controle explícito de proxy (`RATE_LIMIT_TRUST_PROXY_HEADERS`) e cabeçalhos HTTP defensivos (`X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`).
-- **Banco evolutivo e *soft delete*:** **19 *changesets* Liquibase** (`001`–`019`), exclusão lógica unificada (`@SoftDelete` com timestamp) e índices únicos parciais *case-insensitive*.
+- **Banco evolutivo e *soft delete*:** **20 *changesets* Liquibase** (`001`–`020`, incluindo extensão **`pgvector`** e índice HNSW `COSINE_DISTANCE`), exclusão lógica unificada (`@SoftDelete` com timestamp) e índices únicos parciais *case-insensitive*.
 - **Observabilidade e operação:** propagação/sanitização de `X-Correlation-Id` no **SLF4J MDC** e em erros `ProblemDetail`, logs JSON estruturados **ECS** nativos do Spring Boot 4 no perfil `prod`, *graceful shutdown*, probes de *liveness/readiness* e `/actuator/metrics` restrito a `ADMIN`.
 - **Containerização e CI/CD:** `Dockerfile` multi-stage (JRE 21 Alpine com usuário não-root `alocahub`), validação ponta a ponta com **Testcontainers (`postgres:18-alpine`)** no GitHub Actions e publicação contínua no **GitHub Container Registry (GHCR)**.
 
@@ -68,9 +69,9 @@ flowchart TD
 
 | Camada | Tecnologias |
 | --- | --- |
-| Linguagem & Framework | Java 21, Spring Boot 4.1.2, Spring MVC, Spring Data JPA, Hibernate 7 |
+| Linguagem & Framework | Java 21, Spring Boot 4.2.1, Spring AI 2.0.4, Spring MVC, Spring Data JPA, Hibernate 7 |
 | Segurança | Spring Security, OAuth2 Resource Server (JWT HS256), BCrypt, Refresh Token SHA-256 |
-| Banco de Dados | PostgreSQL 18, Liquibase (`001`–`019`), Soft Delete, Índices únicos parciais |
+| Banco de Dados & IA | PostgreSQL 18 (`pgvector` / HNSW), Ollama / OpenAI configurável, Liquibase (`001`–`020`) |
 | Documentação & Erros | OpenAPI 3 / Swagger UI (`springdoc`), RFC 9457 (`ProblemDetail`) |
 | Observabilidade | Spring Boot Actuator, SLF4J MDC (`X-Correlation-Id`), Structured Logging ECS (JSON) |
 | Testes | JUnit 5, Mockito, `@WebMvcTest`, AssertJ, Testcontainers (`postgres:18-alpine`) |
@@ -156,12 +157,18 @@ docker compose up -d --build
 
 > **Nota:** o Docker Compose inicia com `SPRING_PROFILES_ACTIVE=prod`, onde Swagger UI e OpenAPI vêm **desativados por padrão**. Para explorar a documentação interativa localmente, defina `SWAGGER_UI_ENABLED=true` e `API_DOCS_ENABLED=true` no `.env`.
 
-### 2B. Modo Demo (dados fictícios prontos para avaliação)
+### 2B. Modo Demo (dados fictícios + IA local opcional com Ollama)
 
 Para subir a API já populada com empresas, vagas, candidatos, colaboradores, alocações e usuários de teste (Swagger UI habilitado automaticamente), defina `SPRING_PROFILES_ACTIVE=demo` no `.env` ou na linha de comando:
 
 ```bash
 SPRING_PROFILES_ACTIVE=demo docker compose up -d --build
+```
+
+Para subir também o **Ollama** local (custo zero para Spring AI + `pgvector/pgvector:pg18`):
+
+```bash
+SPRING_PROFILES_ACTIVE=demo docker compose --profile ai-local up -d --build
 ```
 
 | Perfil | E-mail | Senha padrão |
@@ -224,9 +231,9 @@ bash ./mvnw test
 bash ./mvnw -Pcoverage verify
 ```
 
-A suíte conta com **mais de 120 testes automatizados** distribuídos entre testes unitários de serviços/segurança/utilitários, testes de camada web (`@WebMvcTest`) e testes de integração ponta a ponta (`AlocaHubIntegrationTest`) com **Testcontainers (`postgres:18-alpine`)** validando:
+A suíte conta com **mais de 125 testes automatizados** distribuídos entre testes unitários de serviços/segurança/utilitários, testes de camada web (`@WebMvcTest`) e testes de integração ponta a ponta (`AlocaHubIntegrationTest`) com **Testcontainers (`pgvector/pgvector:pg18`)** validando:
 
-- migrações Liquibase `001`–`019` e cargas iniciais;
+- migrações Liquibase `001`–`020`, índice vetorial HNSW (`COSINE_DISTANCE`) e `PgVectorStore`;
 - autenticação JWT, rotação de *refresh tokens*, detecção de reuso e auditoria LGPD;
 - *soft delete* com recriação e unicidade *case-insensitive*;
 - importação CSV síncrona e assíncrona com persistência de erros;

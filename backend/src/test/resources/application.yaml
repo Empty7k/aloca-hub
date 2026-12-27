@@ -15,6 +15,25 @@ spring:
       max-file-size: 5MB
       max-request-size: 5MB
 
+  ai:
+    model:
+      chat: none
+      embedding: none
+      audio:
+        speech: none
+        transcription: none
+      image: none
+      moderation: none
+    ollama:
+      init:
+        pull-model-strategy: never
+    vectorstore:
+      pgvector:
+        initialize-schema: false
+        dimensions: 768
+        index-type: HNSW
+        distance-type: COSINE_DISTANCE
+
 management:
   endpoints:
     web:

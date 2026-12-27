@@ -2,9 +2,20 @@ package io.github.empty7k.alocahub.integration;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.ai.document.Document;
+import org.springframework.ai.embedding.Embedding;
+import org.springframework.ai.embedding.EmbeddingModel;
+import org.springframework.ai.embedding.EmbeddingRequest;
+import org.springframework.ai.embedding.EmbeddingResponse;
+import org.springframework.ai.vectorstore.SearchRequest;
+import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -14,10 +25,17 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
+import org.testcontainers.utility.DockerImageName;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasKey;
@@ -34,14 +52,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @AutoConfigureMockMvc
+@Import(AlocaHubIntegrationTest.DeterministicEmbeddingConfig.class)
 @Testcontainers(disabledWithoutDocker = true)
 class AlocaHubIntegrationTest {
 
     private static final String ADMIN_EMAIL = "admin@alocahub.local";
     private static final String ADMIN_PASSWORD = "AdminTestPassword123!";
+    private static final int VECTOR_DIMENSIONS = 768;
 
     @Container
-    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:18-alpine")
+    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer(
+            DockerImageName.parse("pgvector/pgvector:pg18").asCompatibleSubstituteFor("postgres"))
             .withDatabaseName("alocahub_test")
             .withUsername("test")
             .withPassword("test");
@@ -60,6 +81,9 @@ class AlocaHubIntegrationTest {
 
     @Autowired
     private ObjectMapper objectMapper;
+
+    @Autowired
+    private VectorStore vectorStore;
 
     private String bearerToken;
 
@@ -636,5 +660,87 @@ class AlocaHubIntegrationTest {
             Thread.sleep(200);
         }
         org.assertj.core.api.Assertions.assertThat(statusFinal).isEqualTo("CONCLUIDA");
+    }
+
+    @Test
+    void devePersistirERecuperarDocumentosNoPgVectorStore() {
+        String idJava = UUID.randomUUID().toString();
+        String idPython = UUID.randomUUID().toString();
+
+        Document docJava = new Document(
+                idJava,
+                "Consultora sênior Java 21 Spring Boot PostgreSQL",
+                Map.of("tipo", "COLABORADOR", "stack", "java", "status", "DISPONIVEL")
+        );
+        Document docPython = new Document(
+                idPython,
+                "Engenheiro pleno Python ETL Spark Airflow",
+                Map.of("tipo", "COLABORADOR", "stack", "python", "status", "ALOCADO")
+        );
+
+        vectorStore.add(List.of(docJava, docPython));
+
+        List<Document> resultados = vectorStore.similaritySearch(
+                SearchRequest.builder()
+                        .query("Java 21 Spring Boot")
+                        .topK(2)
+                        .filterExpression("stack == 'java' && status == 'DISPONIVEL'")
+                        .build()
+        );
+
+        assertThat(resultados)
+                .isNotEmpty()
+                .extracting(Document::getId)
+                .contains(idJava)
+                .doesNotContain(idPython);
+    }
+
+    @TestConfiguration
+    static class DeterministicEmbeddingConfig {
+
+        @Bean
+        @Primary
+        EmbeddingModel deterministicEmbeddingModel() {
+            return new EmbeddingModel() {
+                @Override
+                public EmbeddingResponse call(EmbeddingRequest request) {
+                    List<Embedding> embeddings = new ArrayList<>();
+                    List<String> instructions = request.getInstructions();
+                    for (int i = 0; i < instructions.size(); i++) {
+                        embeddings.add(new Embedding(vetorizar(instructions.get(i)), i));
+                    }
+                    return new EmbeddingResponse(embeddings);
+                }
+
+                @Override
+                public float[] embed(Document document) {
+                    return vetorizar(document.getText() != null ? document.getText() : "");
+                }
+
+                @Override
+                public int dimensions() {
+                    return VECTOR_DIMENSIONS;
+                }
+
+                private float[] vetorizar(String texto) {
+                    float[] vetor = new float[VECTOR_DIMENSIONS];
+                    String normalizado = texto.toLowerCase();
+                    if (normalizado.contains("java")) {
+                        vetor[0] = 1.0f;
+                    }
+                    if (normalizado.contains("spring")) {
+                        vetor[1] = 0.8f;
+                    }
+                    if (normalizado.contains("python")) {
+                        vetor[2] = 1.0f;
+                    }
+                    if (normalizado.contains("etl") || normalizado.contains("spark")) {
+                        vetor[3] = 0.8f;
+                    }
+                    vetor[4] = 0.01f;
+                    return vetor;
+                }
+            };
+        }
     }
 }
