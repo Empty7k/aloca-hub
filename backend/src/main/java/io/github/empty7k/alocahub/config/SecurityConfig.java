@@ -178,6 +178,7 @@ public class SecurityConfig {
                         .requestMatchers("/auth/me", "/auth/me/**").authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/ai/ask").authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/ai/reindexar").hasAnyRole("ADMIN", "GESTOR")
+                        .requestMatchers(HttpMethod.POST, "/api/ai/simular-alocacao").hasAnyRole("ADMIN", "GESTOR", "RECRUTADOR")
                         .requestMatchers(HttpMethod.GET,
                                 "/cargos/**", "/cursos/**", "/instituicoes/**", "/linguagens/**", "/trilhas/**"
                         ).authenticated()

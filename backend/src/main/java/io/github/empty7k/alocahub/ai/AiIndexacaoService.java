@@ -164,8 +164,9 @@ public class AiIndexacaoService {
 
         // Minimização LGPD: não indexar e-mail pessoal ou telefone
         String texto = String.format(
-                "Tipo: Colaborador interno. Nome: %s. Cargo: %s. Senioridade: %s. Trilha: %s. "
+                "Tipo: Colaborador interno. ID: %s. Nome: %s. Cargo: %s. Senioridade: %s. Trilha: %s. "
                         + "Status: %s. Ocupação atual: %s. Tecnologias e linguagens: %s. Data de admissão: %s.",
+                c.getId(),
                 c.getNome(),
                 cargo,
                 c.getSenioridade().name(),
@@ -198,8 +199,9 @@ public class AiIndexacaoService {
 
         // Minimização LGPD: não indexar e-mail pessoal, telefone ou LinkedIn
         String texto = String.format(
-                "Tipo: Candidato em processo seletivo. Nome: %s. Senioridade: %s. Trilha: %s. "
+                "Tipo: Candidato em processo seletivo. ID: %s. Nome: %s. Senioridade: %s. Trilha: %s. "
                         + "Status: %s. Formação: %s (%s). Tecnologias e linguagens: %s.",
+                c.getId(),
                 c.getNome(),
                 c.getSenioridade().name(),
                 trilha,
@@ -227,12 +229,17 @@ public class AiIndexacaoService {
         String trilha = v.getTrilha() != null ? v.getTrilha().getNome() : "Não informada";
         String cargo = v.getCargo() != null ? v.getCargo().getNome() : "Não informado";
         String empresa = v.getEmpresa() != null ? v.getEmpresa().getNomeFantasia() : "Não informada";
+        String empresaId = v.getEmpresa() != null && v.getEmpresa().getId() != null
+                ? v.getEmpresa().getId().toString()
+                : "não informado";
 
         String texto = String.format(
-                "Tipo: Vaga / Demanda de projeto. Título: %s. Cliente: %s. Cargo: %s. Senioridade exigida: %s. "
+                "Tipo: Vaga / Demanda de projeto. ID: %s. Título: %s. Cliente: %s (Empresa ID: %s). Cargo: %s. Senioridade exigida: %s. "
                         + "Trilha: %s. Status: %s. Posições: %d. Tecnologias exigidas: %s. Descrição: %s.",
+                v.getId(),
                 v.getTitulo(),
                 empresa,
+                empresaId,
                 cargo,
                 v.getSenioridade().name(),
                 trilha,

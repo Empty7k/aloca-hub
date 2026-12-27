@@ -62,6 +62,11 @@ spring:
         index-type: HNSW
         distance-type: COSINE_DISTANCE
         remove-existing-vector-store-table: false
+    tools:
+      limits:
+        max-total-tool-calls: ${AI_MAX_TOTAL_TOOL_CALLS:6}
+        max-calls-per-tool-default: ${AI_MAX_CALLS_PER_TOOL:3}
+        on-limit-exceeded: THROW
 
 server:
   port: 8080

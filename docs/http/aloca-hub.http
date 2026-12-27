@@ -132,7 +132,7 @@ Authorization: Bearer {{accessToken}}
 POST {{baseUrl}}/api/ai/reindexar
 Authorization: Bearer {{accessToken}}
 
-### 18. Consultar Assistente IA via RAG (com fontes e recusa segura)
+### 18. Consultar Assistente IA via RAG + Tool Calling seguro
 POST {{baseUrl}}/api/ai/ask
 Authorization: Bearer {{accessToken}}
 Content-Type: application/json
@@ -140,5 +140,34 @@ Content-Type: application/json
 {
   "pergunta": "Quem tem experiência em Java e está disponível?",
   "tipo": "COLABORADOR",
-  "topK": 5
+  "topK": 5,
+  "habilitarFerramentas": true
+}
+
+### 19. Consultar Assistente IA apenas com RAG (sem Tool Calling)
+POST {{baseUrl}}/api/ai/ask
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "pergunta": "Quem tem experiência em Java?",
+  "topK": 5,
+  "habilitarFerramentas": false
+}
+
+### 20. Simular alocação sem persistência no banco (ADMIN / GESTOR / RECRUTADOR)
+@colaboradorId = 00000000-0000-0000-0000-000000000000
+@empresaId = {{empresas.response.body.content[0].id}}
+POST {{baseUrl}}/api/ai/simular-alocacao
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "colaboradorId": "{{colaboradorId}}",
+  "empresaId": "{{empresaId}}",
+  "projeto": "Modernização Core Bancário",
+  "funcao": "Tech Lead Java",
+  "percentualDedicacao": 50,
+  "dataInicio": "2026-06-01",
+  "dataFimPrevista": "2026-09-30"
 }

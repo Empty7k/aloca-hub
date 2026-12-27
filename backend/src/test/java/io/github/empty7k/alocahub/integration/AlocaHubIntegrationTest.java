@@ -3,13 +3,14 @@ package io.github.empty7k.alocahub.integration;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.messages.AssistantMessage;
+import org.springframework.ai.chat.messages.ToolResponseMessage;
 import org.springframework.ai.chat.metadata.ChatResponseMetadata;
 import org.springframework.ai.chat.metadata.DefaultUsage;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
-import org.springframework.ai.chat.prompt.ChatOptions;
 import org.springframework.ai.chat.prompt.Prompt;
+import org.springframework.ai.model.tool.ToolCallingChatOptions;
 import org.springframework.ai.document.Document;
 import org.springframework.ai.embedding.Embedding;
 import org.springframework.ai.embedding.EmbeddingModel;
@@ -42,6 +43,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -759,8 +761,136 @@ class AlocaHubIntegrationTest {
                 .andExpect(jsonPath("$.page.totalElements").isNumber());
     }
 
+    @Test
+    void deveExecutarToolCallingComRbacViaToolContextELimiteDeChamadas() throws Exception {
+        // 1. Dados próprios (teste 100% autocontido)
+        MvcResult cargoRes = mockMvc.perform(post("/cargos")
+                        .header("Authorization", bearerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nome\":\"Especialista Java Tool IT\"}"))
+                .andExpect(status().isCreated())
+                .andReturn();
+        int cargoId = objectMapper.readTree(cargoRes.getResponse().getContentAsString()).get("id").asInt();
+
+        MvcResult empRes = mockMvc.perform(post("/empresas")
+                        .header("Authorization", bearerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "razaoSocial": "Gamma Tool Calling LTDA",
+                                  "nomeFantasia": "Gamma Tool",
+                                  "cnpj": "45723174000110",
+                                  "emailContato": "contato@gammatool.example",
+                                  "cidade": "Curitiba",
+                                  "uf": "PR"
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String empresaId = objectMapper.readTree(empRes.getResponse().getContentAsString()).get("id").asString();
+
+        MvcResult colabRes = mockMvc.perform(post("/colaboradores")
+                        .header("Authorization", bearerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "nome": "Henrique Java Tool",
+                                  "emailCorporativo": "henrique.tool@alocahub.local",
+                                  "cargoId": %d,
+                                  "trilhaId": 2,
+                                  "senioridade": "SENIOR",
+                                  "dataAdmissao": "2026-01-15",
+                                  "linguagemIds": [4]
+                                }
+                                """.formatted(cargoId)))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String colabId = objectMapper.readTree(colabRes.getResponse().getContentAsString()).get("id").asString();
+
+        DeterministicEmbeddingConfig.toolColaboradorId = colabId;
+        DeterministicEmbeddingConfig.toolEmpresaId = empresaId;
+
+        mockMvc.perform(post("/api/ai/reindexar")
+                        .header("Authorization", bearerToken))
+                .andExpect(status().isOk());
+
+        // 2. Cria usuário VISUALIZADOR para validar bloqueio RBAC via ToolContext
+        mockMvc.perform(post("/auth/usuarios")
+                        .header("Authorization", bearerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "nome": "Visualizador Tool IT",
+                                  "email": "visualizador.tool@alocahub.local",
+                                  "senha": "ViewerTestPassword123!",
+                                  "perfil": "VISUALIZADOR"
+                                }
+                                """))
+                .andExpect(status().isCreated());
+
+        MvcResult viewerLogin = mockMvc.perform(post("/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"visualizador.tool@alocahub.local\",\"senha\":\"ViewerTestPassword123!\"}"))
+                .andExpect(status().isOk())
+                .andReturn();
+        String viewerToken = "Bearer " + objectMapper.readTree(viewerLogin.getResponse().getContentAsString())
+                .get("accessToken").asString();
+
+        // 3. Execução de ferramenta somente leitura (consultarDisponibilidadeColaborador)
+        mockMvc.perform(post("/api/ai/ask")
+                        .header("Authorization", bearerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"pergunta\":\"Java DISPONIBILIDADE_TOOL_IT disponibilidade\",\"topK\":3}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.fundamentada").value(true))
+                .andExpect(jsonPath("$.ferramentasAcionadas", hasItem("consultarDisponibilidadeColaborador")));
+
+        // 4. Bloqueio RBAC via ToolContext: VISUALIZADOR não pode simular alocação
+        mockMvc.perform(post("/api/ai/ask")
+                        .header("Authorization", viewerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"pergunta\":\"Java SIMULAR_BLOQUEIO_TOOL_IT\",\"topK\":3}"))
+                .andExpect(status().isForbidden());
+
+        // 5. ADMIN simula alocação via Tool Calling (sem gravar no banco!)
+        mockMvc.perform(post("/api/ai/ask")
+                        .header("Authorization", bearerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"pergunta\":\"Java SIMULAR_BLOQUEIO_TOOL_IT\",\"topK\":3}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ferramentasAcionadas", hasItem("simularAlocacao")))
+                .andExpect(jsonPath("$.simulacoes[0].viavel").value(true))
+                .andExpect(jsonPath("$.simulacoes[0].requerConfirmacaoManual").value(true))
+                .andExpect(jsonPath("$.simulacoes[0].efetivada").value(false));
+
+        mockMvc.perform(get("/alocacoes")
+                        .header("Authorization", bearerToken)
+                        .param("colaboradorId", colabId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page.totalElements").value(0));
+
+        // 6. Limite máximo de tool calls interrompe loop infinito com 429
+        mockMvc.perform(post("/api/ai/ask")
+                        .header("Authorization", bearerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"pergunta\":\"Java LOOP_LIMITE_TOOL_IT\",\"topK\":3}"))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.title").value("Limite de ferramentas excedido"));
+
+        // 7. Auditoria de execução das ferramentas
+        mockMvc.perform(get("/auditoria")
+                        .header("Authorization", bearerToken)
+                        .param("acao", "EXECUTAR_FERRAMENTA_IA"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page.totalElements").isNumber());
+    }
+
     @TestConfiguration
     static class DeterministicEmbeddingConfig {
+
+        static volatile String toolColaboradorId = "";
+        static volatile String toolEmpresaId = "";
+        private static final AtomicInteger LOOP_SEQ = new AtomicInteger();
 
         @Bean
         @Primary
@@ -769,6 +899,50 @@ class AlocaHubIntegrationTest {
                 @Override
                 public ChatResponse call(Prompt prompt) {
                     String content = prompt.getContents();
+                    boolean temToolResponse = prompt.getInstructions().stream()
+                            .anyMatch(m -> m instanceof ToolResponseMessage);
+
+                    if (content.contains("LOOP_LIMITE_TOOL_IT")) {
+                        String args = "{\"colaboradorId\":\"" + toolColaboradorId + "\"}";
+                        AssistantMessage call = AssistantMessage.builder()
+                                .content("")
+                                .toolCalls(List.of(new AssistantMessage.ToolCall(
+                                        "loop-" + LOOP_SEQ.incrementAndGet(),
+                                        "function",
+                                        "consultarDisponibilidadeColaborador",
+                                        args)))
+                                .build();
+                        return new ChatResponse(List.of(new Generation(call)));
+                    }
+
+                    if (content.contains("SIMULAR_BLOQUEIO_TOOL_IT") && !temToolResponse) {
+                        String args = "{\"colaboradorId\":\"" + toolColaboradorId
+                                + "\",\"empresaId\":\"" + toolEmpresaId
+                                + "\",\"projeto\":\"Projeto Simulado IT\""
+                                + ",\"funcao\":\"Engenheiro Java\""
+                                + ",\"percentualDedicacao\":40"
+                                + ",\"dataInicio\":\"2026-06-01\""
+                                + ",\"dataFimPrevista\":\"2026-08-31\"}";
+                        AssistantMessage call = AssistantMessage.builder()
+                                .content("")
+                                .toolCalls(List.of(new AssistantMessage.ToolCall(
+                                        "sim-1", "function", "simularAlocacao", args)))
+                                .build();
+                        return new ChatResponse(List.of(new Generation(call)));
+                    }
+
+                    if (content.contains("DISPONIBILIDADE_TOOL_IT") && !temToolResponse) {
+                        String args = "{\"colaboradorId\":\"" + toolColaboradorId
+                                + "\",\"dataInicio\":\"2026-06-01\""
+                                + ",\"dataFim\":\"2026-06-30\"}";
+                        AssistantMessage call = AssistantMessage.builder()
+                                .content("")
+                                .toolCalls(List.of(new AssistantMessage.ToolCall(
+                                        "disp-1", "function", "consultarDisponibilidadeColaborador", args)))
+                                .build();
+                        return new ChatResponse(List.of(new Generation(call)));
+                    }
+
                     boolean semContexto = content.contains("Não foram encontrados registros relevantes");
                     String reply = semContexto
                             ? "Não encontrei registros suficientes na base do AlocaHub para responder com segurança."
@@ -780,8 +954,8 @@ class AlocaHubIntegrationTest {
                 }
 
                 @Override
-                public ChatOptions getOptions() {
-                    return ChatOptions.builder().build();
+                public ToolCallingChatOptions getOptions() {
+                    return ToolCallingChatOptions.builder().build();
                 }
             };
         }

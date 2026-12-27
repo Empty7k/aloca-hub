@@ -4,23 +4,31 @@ import io.github.empty7k.alocahub.config.AiConfig;
 import io.github.empty7k.alocahub.dto.ai.AiAskRequestDTO;
 import io.github.empty7k.alocahub.dto.ai.AiAskResponseDTO;
 import io.github.empty7k.alocahub.dto.ai.AiFonteDTO;
+import io.github.empty7k.alocahub.dto.ai.AiSimulacaoAlocacaoDTO;
 import io.github.empty7k.alocahub.enums.AcaoAuditoria;
 import io.github.empty7k.alocahub.exception.AcessoNegadoException;
 import io.github.empty7k.alocahub.exception.RequisicaoInvalidaException;
 import io.github.empty7k.alocahub.exception.ServicoIndisponivelException;
+import io.github.empty7k.alocahub.security.SecurityContextAuditor;
 import io.github.empty7k.alocahub.service.AuditoriaService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.client.advisor.ToolCallingAdvisor;
 import org.springframework.ai.chat.metadata.Usage;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.prompt.PromptTemplate;
 import org.springframework.ai.document.Document;
+import org.springframework.ai.model.tool.DefaultToolCallingManager;
+import org.springframework.ai.model.tool.ToolCallLimitBehavior;
+import org.springframework.ai.model.tool.ToolCallLimitExceededException;
+import org.springframework.ai.model.tool.ToolCallingManager;
 import org.springframework.ai.rag.Query;
 import org.springframework.ai.rag.advisor.RetrievalAugmentationAdvisor;
 import org.springframework.ai.rag.generation.augmentation.ContextualQueryAugmenter;
 import org.springframework.ai.rag.retrieval.search.DocumentRetriever;
 import org.springframework.ai.rag.retrieval.search.VectorStoreDocumentRetriever;
+import org.springframework.ai.tool.execution.DefaultToolExecutionExceptionProcessor;
 import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.ai.vectorstore.filter.Filter;
 import org.springframework.ai.vectorstore.filter.FilterExpressionBuilder;
@@ -32,10 +40,13 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
@@ -56,6 +67,8 @@ public class AiRagService {
 
     private final ObjectProvider<ChatModel> chatModelProvider;
     private final ObjectProvider<VectorStore> vectorStoreProvider;
+    private final ObjectProvider<ToolCallingManager> toolCallingManagerProvider;
+    private final AlocacaoAiTools alocacaoAiTools;
     private final AuditoriaService auditoriaService;
     private final double similarityThreshold;
     private final int defaultTopK;
@@ -63,11 +76,15 @@ public class AiRagService {
     public AiRagService(
             ObjectProvider<ChatModel> chatModelProvider,
             ObjectProvider<VectorStore> vectorStoreProvider,
+            ObjectProvider<ToolCallingManager> toolCallingManagerProvider,
+            AlocacaoAiTools alocacaoAiTools,
             AuditoriaService auditoriaService,
             @Value("${alocahub.ai.rag.similarity-threshold:0.45}") double similarityThreshold,
             @Value("${alocahub.ai.rag.default-top-k:5}") int defaultTopK) {
         this.chatModelProvider = chatModelProvider;
         this.vectorStoreProvider = vectorStoreProvider;
+        this.toolCallingManagerProvider = toolCallingManagerProvider;
+        this.alocacaoAiTools = alocacaoAiTools;
         this.auditoriaService = auditoriaService;
         this.similarityThreshold = similarityThreshold;
         this.defaultTopK = defaultTopK;
@@ -84,7 +101,8 @@ public class AiRagService {
                 .defaultSystem(AiConfig.DEFAULT_SYSTEM_PROMPT)
                 .build();
 
-        boolean podeAcessarRecrutamento = usuarioPossuiAcessoRecrutamento();
+        Set<String> rolesUsuario = obterRolesUsuarioAtual();
+        boolean podeAcessarRecrutamento = rolesUsuario.stream().anyMatch(ROLES_ACESSO_RECRUTAMENTO::contains);
         TipoDocumentoAi tipoFiltro = validarTipoOpcional(request.tipo());
         if (tipoFiltro == TipoDocumentoAi.CANDIDATO && !podeAcessarRecrutamento) {
             throw new AcessoNegadoException(
@@ -117,24 +135,61 @@ public class AiRagService {
                 .emptyContextPromptTemplate(EMPTY_CONTEXT_PROMPT)
                 .build();
 
+        // Executa o RAG antes do loop de Tool Calling para evitar re-executar busca vetorial a cada iteração
         RetrievalAugmentationAdvisor ragAdvisor = RetrievalAugmentationAdvisor.builder()
                 .documentRetriever(capturingRetriever)
                 .queryAugmenter(queryAugmenter)
+                .order(ToolCallingAdvisor.DEFAULT_ORDER - 100)
                 .build();
 
+        List<String> ferramentasAcionadas = Collections.synchronizedList(new ArrayList<>());
+        List<AiSimulacaoAlocacaoDTO> simulacoes = Collections.synchronizedList(new ArrayList<>());
+        boolean usarFerramentas = request.habilitarFerramentas() == null || request.habilitarFerramentas();
+
         long inicio = System.currentTimeMillis();
-        ChatResponse chatResponse = chatClient.prompt()
-                .advisors(ragAdvisor)
-                .user(request.pergunta().strip())
-                .call()
-                .chatResponse();
+        ChatResponse chatResponse;
+        if (usarFerramentas) {
+            ToolCallingManager toolCallingManager = resolverToolCallingManager();
+            ToolCallingAdvisor toolCallingAdvisor = ToolCallingAdvisor.builder()
+                    .toolCallingManager(toolCallingManager)
+                    .advisorOrder(ToolCallingAdvisor.DEFAULT_ORDER)
+                    .build();
+
+            Map<String, Object> toolContextMap = construirToolContext(
+                    rolesUsuario, ferramentasAcionadas, simulacoes);
+
+            chatResponse = chatClient.prompt()
+                    .advisors(ragAdvisor, toolCallingAdvisor)
+                    .tools(alocacaoAiTools)
+                    .toolContext(toolContextMap)
+                    .user(request.pergunta().strip())
+                    .call()
+                    .chatResponse();
+        } else {
+            chatResponse = chatClient.prompt()
+                    .advisors(ragAdvisor)
+                    .user(request.pergunta().strip())
+                    .call()
+                    .chatResponse();
+        }
         long latenciaMs = System.currentTimeMillis() - inicio;
+
+        if (limiteFerramentasExcedido(chatResponse)) {
+            log.warn("Limite máximo de chamadas de ferramentas atingido na consulta RAG (executadas={})",
+                    ferramentasAcionadas.size());
+            auditoriaService.registrar(
+                    AcaoAuditoria.EXECUTAR_FERRAMENTA_IA,
+                    "AI_TOOL",
+                    "limit",
+                    "Limite de chamadas de ferramentas excedido (executadas=" + ferramentasAcionadas.size() + ")");
+            throw new ToolCallLimitExceededException("tool_call_limit", ferramentasAcionadas.size(), null);
+        }
 
         String resposta = extrairConteudo(chatResponse);
         List<AiFonteDTO> fontes = documentosRecuperados.stream()
                 .map(this::mapearFonte)
                 .toList();
-        boolean fundamentada = !fontes.isEmpty();
+        boolean fundamentada = !fontes.isEmpty() || !ferramentasAcionadas.isEmpty();
 
         Integer tokensEntrada = null;
         Integer tokensSaida = null;
@@ -152,6 +207,7 @@ public class AiRagService {
                 null,
                 "Consulta RAG (fundamentada=" + fundamentada
                         + ", fontes=" + fontes.size()
+                        + ", ferramentas=" + ferramentasAcionadas.size()
                         + ", latenciaMs=" + latenciaMs
                         + ", tokensTotal=" + tokensTotal + ")");
 
@@ -162,8 +218,45 @@ public class AiRagService {
                 latenciaMs,
                 tokensEntrada,
                 tokensSaida,
-                tokensTotal
+                tokensTotal,
+                List.copyOf(ferramentasAcionadas),
+                List.copyOf(simulacoes)
         );
+    }
+
+    private ToolCallingManager resolverToolCallingManager() {
+        ToolCallingManager manager = toolCallingManagerProvider.getIfAvailable();
+        if (manager != null) {
+            return manager;
+        }
+        return DefaultToolCallingManager.builder()
+                .toolExecutionExceptionProcessor(DefaultToolExecutionExceptionProcessor.builder()
+                        .alwaysThrow(false)
+                        .rethrowExceptions(List.of(AcessoNegadoException.class))
+                        .build())
+                .maxTotalToolCalls(6)
+                .maxCallsPerTool(3)
+                .onLimitExceeded(ToolCallLimitBehavior.THROW)
+                .build();
+    }
+
+    private Map<String, Object> construirToolContext(
+            Set<String> rolesUsuario,
+            List<String> ferramentasAcionadas,
+            List<AiSimulacaoAlocacaoDTO> simulacoes) {
+        Map<String, Object> context = new LinkedHashMap<>();
+        UUID usuarioId = SecurityContextAuditor.getUsuarioAutenticadoId();
+        if (usuarioId != null) {
+            context.put(AiToolContextKeys.USUARIO_ID, usuarioId);
+        }
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication != null && authentication.getName() != null) {
+            context.put(AiToolContextKeys.USUARIO_LOGIN, authentication.getName());
+        }
+        context.put(AiToolContextKeys.ROLES, rolesUsuario);
+        context.put(AiToolContextKeys.FERRAMENTAS_ACIONADAS, ferramentasAcionadas);
+        context.put(AiToolContextKeys.SIMULACOES, simulacoes);
+        return context;
     }
 
     private Filter.Expression construirFiltro(
@@ -210,15 +303,14 @@ public class AiRagService {
         return normalizado;
     }
 
-    private boolean usuarioPossuiAcessoRecrutamento() {
+    private Set<String> obterRolesUsuarioAtual() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null || !authentication.isAuthenticated()) {
-            return false;
+            return Set.of();
         }
-        Set<String> authorities = authentication.getAuthorities().stream()
+        return authentication.getAuthorities().stream()
                 .map(GrantedAuthority::getAuthority)
-                .collect(Collectors.toSet());
-        return authorities.stream().anyMatch(ROLES_ACESSO_RECRUTAMENTO::contains);
+                .collect(Collectors.toUnmodifiableSet());
     }
 
     private AiFonteDTO mapearFonte(Document doc) {
@@ -231,6 +323,14 @@ public class AiRagService {
                 doc.getScore(),
                 metadata
         );
+    }
+
+    private boolean limiteFerramentasExcedido(ChatResponse response) {
+        if (response == null || response.getResult() == null || response.getResult().getMetadata() == null) {
+            return false;
+        }
+        return ToolCallLimitExceededException.FINISH_REASON.equals(
+                response.getResult().getMetadata().getFinishReason());
     }
 
     private String extrairConteudo(ChatResponse response) {
