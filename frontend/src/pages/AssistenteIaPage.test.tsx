@@ -5,9 +5,11 @@ import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { AssistenteIaPage } from './AssistenteIaPage'
 import { ToastProvider } from '../components/ui/ToastProvider'
+import { ApiError } from '../lib/api'
 import type { AiAskResponse } from '../types/api'
 
 const mockApiRequest = vi.fn()
+let currentRole = 'GESTOR'
 
 vi.mock('../lib/api', async () => {
   const actual = await vi.importActual<typeof import('../lib/api')>('../lib/api')
@@ -21,15 +23,15 @@ vi.mock('../context/AuthContext', () => ({
   useAuth: () => ({
     user: {
       id: 'u-1',
-      nome: 'Gestor Teste',
-      email: 'gestor@alocahub.local',
-      perfil: 'GESTOR',
+      nome: 'Usuário Teste',
+      email: 'teste@alocahub.local',
+      perfil: currentRole,
       ativo: true,
     },
     isAuthenticated: true,
     isLoading: false,
     isPreviewMode: false,
-    hasRole: (...roles: string[]) => roles.includes('GESTOR'),
+    hasRole: (...roles: string[]) => roles.includes(currentRole),
   }),
 }))
 
@@ -50,15 +52,10 @@ function renderPage() {
 
 describe('AssistenteIaPage', () => {
   beforeEach(() => {
+    currentRole = 'GESTOR'
     mockApiRequest.mockReset()
     mockApiRequest.mockImplementation((path: string) => {
-      if (path.startsWith('/colaboradores')) {
-        return Promise.resolve({
-          content: [],
-          page: { size: 100, number: 0, totalElements: 0, totalPages: 0 },
-        })
-      }
-      if (path.startsWith('/empresas')) {
+      if (path.startsWith('/colaboradores') || path.startsWith('/empresas')) {
         return Promise.resolve({
           content: [],
           page: { size: 100, number: 0, totalElements: 0, totalPages: 0 },
@@ -147,5 +144,69 @@ describe('AssistenteIaPage', () => {
       expect(screen.getByText('Sem evidências na base')).toBeInTheDocument()
     })
     expect(screen.getByText(/Não há dados suficientes/i)).toBeInTheDocument()
+  })
+
+  it('exibe mensagens claras para erros 403, 429 e 503', async () => {
+    const user = userEvent.setup()
+    mockApiRequest.mockImplementation((path: string) => {
+      if (path === '/api/ai/ask') {
+        return Promise.reject(new ApiError(429, 'Limite excedido'))
+      }
+      return Promise.resolve({
+        content: [],
+        page: { size: 100, number: 0, totalElements: 0, totalPages: 0 },
+      })
+    })
+
+    renderPage()
+
+    await user.type(screen.getByPlaceholderText(/Quem domina Java 21/i), 'Teste 429')
+    await user.click(screen.getByRole('button', { name: 'Enviar' }))
+    await waitFor(() => {
+      expect(screen.getByText('Erro HTTP 429')).toBeInTheDocument()
+      expect(screen.getByText(/limite máximo de chamadas de ferramentas/i)).toBeInTheDocument()
+    })
+
+    mockApiRequest.mockImplementation((path: string) => {
+      if (path === '/api/ai/ask') {
+        return Promise.reject(new ApiError(503, 'Indisponível'))
+      }
+      return Promise.resolve({
+        content: [],
+        page: { size: 100, number: 0, totalElements: 0, totalPages: 0 },
+      })
+    })
+    await user.type(screen.getByPlaceholderText(/Quem domina Java 21/i), 'Teste 503')
+    await user.click(screen.getByRole('button', { name: 'Enviar' }))
+    await waitFor(() => {
+      expect(screen.getByText('Erro HTTP 503')).toBeInTheDocument()
+      expect(screen.getByText(/Provedor de IA indisponível/i)).toBeInTheDocument()
+    })
+
+    mockApiRequest.mockImplementation((path: string) => {
+      if (path === '/api/ai/ask') {
+        return Promise.reject(new ApiError(403, 'Sem permissão para candidatos'))
+      }
+      return Promise.resolve({
+        content: [],
+        page: { size: 100, number: 0, totalElements: 0, totalPages: 0 },
+      })
+    })
+    await user.type(screen.getByPlaceholderText(/Quem domina Java 21/i), 'Teste 403')
+    await user.click(screen.getByRole('button', { name: 'Enviar' }))
+    await waitFor(() => {
+      expect(screen.getByText('Erro HTTP 403')).toBeInTheDocument()
+      expect(screen.getByText(/Sem permissão para candidatos/i)).toBeInTheDocument()
+    })
+  })
+
+  it('restringe escopo de candidatos e simulador para VISUALIZADOR', () => {
+    currentRole = 'VISUALIZADOR'
+    renderPage()
+
+    const scopeSelect = screen.getByLabelText('Escopo da busca')
+    expect(scopeSelect).not.toHaveTextContent('Candidatos')
+    expect(screen.queryByRole('button', { name: 'Reindexar base' })).not.toBeInTheDocument()
+    expect(screen.getByText(/perfil atual é somente leitura/i)).toBeInTheDocument()
   })
 })

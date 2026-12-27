@@ -17,10 +17,12 @@ import java.time.OffsetDateTime;
 public class RateLimitFilter extends OncePerRequestFilter {
 
     private static final long WINDOW_MILLIS = 60_000L;
+    private static final int DEFAULT_AI_RPM = 20;
 
     private final boolean enabled;
     private final int loginRequestsPerMinute;
     private final int apiRequestsPerMinute;
+    private final int aiRequestsPerMinute;
     private final boolean trustProxyHeaders;
     private final RateLimitStore store;
     private final ObjectMapper objectMapper;
@@ -30,7 +32,8 @@ public class RateLimitFilter extends OncePerRequestFilter {
             int loginRequestsPerMinute,
             int apiRequestsPerMinute,
             ObjectMapper objectMapper) {
-        this(enabled, loginRequestsPerMinute, apiRequestsPerMinute, false, new InMemoryRateLimitStore(), objectMapper);
+        this(enabled, loginRequestsPerMinute, apiRequestsPerMinute, DEFAULT_AI_RPM,
+                false, new InMemoryRateLimitStore(), objectMapper);
     }
 
     public RateLimitFilter(
@@ -40,9 +43,22 @@ public class RateLimitFilter extends OncePerRequestFilter {
             boolean trustProxyHeaders,
             RateLimitStore store,
             ObjectMapper objectMapper) {
+        this(enabled, loginRequestsPerMinute, apiRequestsPerMinute, DEFAULT_AI_RPM,
+                trustProxyHeaders, store, objectMapper);
+    }
+
+    public RateLimitFilter(
+            boolean enabled,
+            int loginRequestsPerMinute,
+            int apiRequestsPerMinute,
+            int aiRequestsPerMinute,
+            boolean trustProxyHeaders,
+            RateLimitStore store,
+            ObjectMapper objectMapper) {
         this.enabled = enabled;
         this.loginRequestsPerMinute = loginRequestsPerMinute;
         this.apiRequestsPerMinute = apiRequestsPerMinute;
+        this.aiRequestsPerMinute = aiRequestsPerMinute;
         this.trustProxyHeaders = trustProxyHeaders;
         this.store = store;
         this.objectMapper = objectMapper;
@@ -66,8 +82,9 @@ public class RateLimitFilter extends OncePerRequestFilter {
 
         boolean isLogin = "POST".equalsIgnoreCase(request.getMethod())
                 && ("/auth/login".equals(path) || "/auth/refresh".equals(path));
-        String bucket = isLogin ? "login" : "api";
-        int limit = isLogin ? loginRequestsPerMinute : apiRequestsPerMinute;
+        boolean isAi = path != null && path.startsWith("/api/ai/");
+        String bucket = isLogin ? "login" : isAi ? "ai" : "api";
+        int limit = isLogin ? loginRequestsPerMinute : isAi ? aiRequestsPerMinute : apiRequestsPerMinute;
         String key = extrairIp(request) + ":" + bucket;
 
         int count = store.incrementAndGet(key, WINDOW_MILLIS);

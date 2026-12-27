@@ -121,6 +121,36 @@ class RateLimitFilterTest {
     }
 
     @Test
+    void deveAplicarBucketDedicadoParaEndpointsDeIa() throws Exception {
+        RateLimitFilter filter = new RateLimitFilter(
+                true, 10, 10, 2, false, new InMemoryRateLimitStore(), new ObjectMapper());
+        FilterChain chain = mock(FilterChain.class);
+
+        for (int i = 0; i < 2; i++) {
+            MockHttpServletRequest aiReq = new MockHttpServletRequest("POST", "/api/ai/ask");
+            aiReq.setRemoteAddr("10.0.0.5");
+            MockHttpServletResponse aiRes = new MockHttpServletResponse();
+            filter.doFilter(aiReq, aiRes, chain);
+            assertThat(aiRes.getStatus()).isEqualTo(200);
+            assertThat(aiRes.getHeader("X-RateLimit-Limit")).isEqualTo("2");
+        }
+
+        MockHttpServletRequest blockedAiReq = new MockHttpServletRequest("POST", "/api/ai/ask");
+        blockedAiReq.setRemoteAddr("10.0.0.5");
+        MockHttpServletResponse blockedAiRes = new MockHttpServletResponse();
+        filter.doFilter(blockedAiReq, blockedAiRes, chain);
+        assertThat(blockedAiRes.getStatus()).isEqualTo(429);
+
+        // Requisição comum de API continua usando o bucket 'api' (não afetada pelo bucket 'ai')
+        MockHttpServletRequest apiReq = new MockHttpServletRequest("GET", "/colaboradores");
+        apiReq.setRemoteAddr("10.0.0.5");
+        MockHttpServletResponse apiRes = new MockHttpServletResponse();
+        filter.doFilter(apiReq, apiRes, chain);
+        assertThat(apiRes.getStatus()).isEqualTo(200);
+        assertThat(apiRes.getHeader("X-RateLimit-Limit")).isEqualTo("10");
+    }
+
+    @Test
     void deveRemoverEntradasExpiradasNoStoreEmMemoria() {
         MutableClock clock = new MutableClock(Instant.parse("2026-12-22T05:00:00Z"));
         InMemoryRateLimitStore store = new InMemoryRateLimitStore(clock);

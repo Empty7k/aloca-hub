@@ -292,6 +292,17 @@ class AiRagServiceTest {
     }
 
     @Test
+    void deveSanitizarCaracteresDeControleNaPergunta() {
+        autenticar("ROLE_GESTOR");
+        when(chatModelProvider.getIfAvailable()).thenReturn(chatModel);
+        when(vectorStoreProvider.getIfAvailable()).thenReturn(vectorStore);
+
+        assertThatThrownBy(() -> criarService().perguntar(
+                new AiAskRequestDTO("\u0000\u0007\u001B", null, null, null, false)))
+                .isInstanceOf(RequisicaoInvalidaException.class);
+    }
+
+    @Test
     void deveRetornar503QuandoProvedorIaAusente() {
         when(chatModelProvider.getIfAvailable()).thenReturn(null);
         when(vectorStoreProvider.getIfAvailable()).thenReturn(null);

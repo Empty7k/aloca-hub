@@ -9,6 +9,7 @@ import io.github.empty7k.alocahub.security.SecurityContextAuditor;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
@@ -33,6 +34,13 @@ public class AuditoriaService {
     private static final int MAX_DETALHE_LENGTH = 255;
 
     private final AuditoriaEventoRepository auditoriaRepository;
+
+    @Value("${security.rate-limit.trust-proxy-headers:false}")
+    private boolean trustProxyHeaders;
+
+    void setTrustProxyHeaders(boolean trustProxyHeaders) {
+        this.trustProxyHeaders = trustProxyHeaders;
+    }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void registrar(AcaoAuditoria acao, String recurso, String recursoId, String detalhe) {
@@ -86,10 +94,13 @@ public class AuditoriaService {
             return null;
         }
         HttpServletRequest request = servletAttrs.getRequest();
-        String forwarded = request.getHeader("X-Forwarded-For");
-        String ip = (forwarded != null && !forwarded.isBlank())
-                ? forwarded.split(",")[0].strip()
-                : request.getRemoteAddr();
+        String ip = request.getRemoteAddr();
+        if (trustProxyHeaders) {
+            String forwarded = request.getHeader("X-Forwarded-For");
+            if (forwarded != null && !forwarded.isBlank()) {
+                ip = forwarded.split(",")[0].strip();
+            }
+        }
         return truncar(ip, MAX_IP_LENGTH);
     }
 

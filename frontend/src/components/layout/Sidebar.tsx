@@ -50,8 +50,8 @@ const NAV_GROUPS: NavGroup[] = [
     title: 'Recrutamento',
     items: [
       { label: 'Vagas & Matching', to: '/vagas', icon: Briefcase },
-      { label: 'Candidatos', to: '/candidatos', icon: UserPlus },
-      { label: 'Candidaturas', to: '/candidaturas', icon: GitBranch },
+      { label: 'Candidatos', to: '/candidatos', icon: UserPlus, roles: ['ADMIN', 'GESTOR', 'RECRUTADOR'] },
+      { label: 'Candidaturas', to: '/candidaturas', icon: GitBranch, roles: ['ADMIN', 'GESTOR', 'RECRUTADOR'] },
     ],
   },
   {

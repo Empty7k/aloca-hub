@@ -18,6 +18,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PagedModel;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -31,6 +33,8 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.net.URI;
+import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 @RestController
@@ -38,6 +42,9 @@ import java.util.UUID;
 @RequiredArgsConstructor
 @Tag(name = "Vagas", description = "Gestão de vagas abertas e matching de profissionais")
 public class VagaController {
+
+    private static final Set<String> ROLES_RECRUTAMENTO = Set.of(
+            "ROLE_ADMIN", "ROLE_GESTOR", "ROLE_RECRUTADOR");
 
     private final VagaService vagaService;
     private final MatchingService matchingService;
@@ -97,7 +104,21 @@ public class VagaController {
     @Operation(summary = "Sugerir candidatos e colaboradores disponíveis compatíveis com a vaga")
     public ResponseEntity<MatchingVagaResponseDTO> matching(
             @PathVariable("id") UUID id,
-            @RequestParam(name = "minScore", defaultValue = "0") @Min(0) @Max(100) int minScore) {
-        return ResponseEntity.ok(matchingService.calcularMatching(id, minScore));
+            @RequestParam(name = "minScore", defaultValue = "0") @Min(0) @Max(100) int minScore,
+            Authentication authentication) {
+        MatchingVagaResponseDTO resultado = matchingService.calcularMatching(id, minScore);
+        boolean podeVerCandidatos = authentication != null
+                && authentication.getAuthorities().stream()
+                .map(GrantedAuthority::getAuthority)
+                .anyMatch(ROLES_RECRUTAMENTO::contains);
+        if (!podeVerCandidatos) {
+            return ResponseEntity.ok(new MatchingVagaResponseDTO(
+                    resultado.vagaId(),
+                    resultado.tituloVaga(),
+                    List.of(),
+                    resultado.colaboradoresDisponiveis()
+            ));
+        }
+        return ResponseEntity.ok(resultado);
     }
 }

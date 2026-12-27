@@ -14,6 +14,9 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -54,5 +57,27 @@ class AuditoriaServiceTest {
                 "empresa", AcaoAuditoria.CRIAR, userId, PageRequest.of(0, 10));
         assertThat(page.getContent()).hasSize(1);
         assertThat(page.getContent().getFirst().recurso()).isEqualTo("EMPRESA");
+    }
+
+    @Test
+    void deveIgnorarXForwardedForQuandoTrustProxyDesabilitadoERespeitarQuandoHabilitado() {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setRemoteAddr("10.20.30.40");
+        request.addHeader("X-Forwarded-For", "198.51.100.99, 10.0.0.1");
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
+        try {
+            auditoriaService.setTrustProxyHeaders(false);
+            auditoriaService.registrarComUsuario(UUID.randomUUID(), AcaoAuditoria.CRIAR, "TESTE", "1", "Sem trust");
+
+            auditoriaService.setTrustProxyHeaders(true);
+            auditoriaService.registrarComUsuario(UUID.randomUUID(), AcaoAuditoria.CRIAR, "TESTE", "2", "Com trust");
+
+            ArgumentCaptor<AuditoriaEventoEntity> captor = ArgumentCaptor.forClass(AuditoriaEventoEntity.class);
+            verify(auditoriaRepository, org.mockito.Mockito.times(2)).save(captor.capture());
+            assertThat(captor.getAllValues().get(0).getIpOrigem()).isEqualTo("10.20.30.40");
+            assertThat(captor.getAllValues().get(1).getIpOrigem()).isEqualTo("198.51.100.99");
+        } finally {
+            RequestContextHolder.resetRequestAttributes();
+        }
     }
 }
