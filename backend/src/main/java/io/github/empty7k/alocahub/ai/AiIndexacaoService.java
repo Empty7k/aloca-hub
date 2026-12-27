@@ -18,6 +18,7 @@ import org.springframework.ai.document.Document;
 import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
@@ -51,7 +52,7 @@ public class AiIndexacaoService {
         return UUID.nameUUIDFromBytes(chave.getBytes(StandardCharsets.UTF_8)).toString();
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void indexarColaborador(UUID id) {
         VectorStore vectorStore = vectorStoreProvider.getIfAvailable();
         if (vectorStore == null) {
@@ -64,7 +65,7 @@ public class AiIndexacaoService {
         });
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void indexarCandidato(UUID id) {
         VectorStore vectorStore = vectorStoreProvider.getIfAvailable();
         if (vectorStore == null) {
@@ -76,7 +77,7 @@ public class AiIndexacaoService {
         });
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void indexarVaga(UUID id) {
         VectorStore vectorStore = vectorStoreProvider.getIfAvailable();
         if (vectorStore == null) {
@@ -97,7 +98,7 @@ public class AiIndexacaoService {
         vectorStore.delete(List.of(docId));
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public AiReindexacaoResponseDTO reindexarTudo() {
         VectorStore vectorStore = vectorStoreProvider.getIfAvailable();
         if (vectorStore == null) {
