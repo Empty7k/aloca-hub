@@ -1,5 +1,6 @@
 package io.github.empty7k.alocahub.config;
 
+import io.github.empty7k.alocahub.ai.AiIndexacaoService;
 import io.github.empty7k.alocahub.entity.AlocacaoEntity;
 import io.github.empty7k.alocahub.entity.CandidatoEntity;
 import io.github.empty7k.alocahub.entity.CandidaturaEntity;
@@ -31,6 +32,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.DefaultApplicationArguments;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -62,6 +64,7 @@ class DemoDataSeederTest {
     @Mock private VagaRepository vagaRepository;
     @Mock private CandidaturaRepository candidaturaRepository;
     @Mock private PasswordEncoder passwordEncoder;
+    @Mock private ObjectProvider<AiIndexacaoService> aiIndexacaoServiceProvider;
 
     private DemoDataSeeder seeder;
 
@@ -80,7 +83,8 @@ class DemoDataSeederTest {
                 alocacaoRepository,
                 vagaRepository,
                 candidaturaRepository,
-                passwordEncoder
+                passwordEncoder,
+                aiIndexacaoServiceProvider
         );
         ReflectionTestUtils.setField(seeder, "defaultPassword", "Demo@AlocaHub2026!");
     }

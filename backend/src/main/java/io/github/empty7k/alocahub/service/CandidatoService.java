@@ -1,5 +1,7 @@
 package io.github.empty7k.alocahub.service;
 
+import io.github.empty7k.alocahub.ai.EntidadeIndexavelEvent;
+import io.github.empty7k.alocahub.ai.TipoDocumentoAi;
 import io.github.empty7k.alocahub.dto.candidato.CandidatoRequestDTO;
 import io.github.empty7k.alocahub.dto.candidato.CandidatoResponseDTO;
 import io.github.empty7k.alocahub.entity.CandidatoEntity;
@@ -18,6 +20,7 @@ import io.github.empty7k.alocahub.repository.InstituicaoRepository;
 import io.github.empty7k.alocahub.repository.LinguagemRepository;
 import io.github.empty7k.alocahub.repository.TrilhaRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -39,6 +42,7 @@ public class CandidatoService {
     private final InstituicaoRepository instituicaoRepository;
     private final LinguagemRepository linguagemRepository;
     private final AuditoriaService auditoriaService;
+    private final ApplicationEventPublisher eventPublisher;
 
     public CandidatoResponseDTO criar(CandidatoRequestDTO request) {
         String email = request.email().strip().toLowerCase(Locale.ROOT);
@@ -63,6 +67,7 @@ public class CandidatoService {
         CandidatoEntity salvo = candidatoRepository.save(candidato);
         auditoriaService.registrar(AcaoAuditoria.CRIAR, "CANDIDATO", salvo.getId().toString(),
                 "Candidato cadastrado (status=" + salvo.getStatus().name() + ")");
+        eventPublisher.publishEvent(new EntidadeIndexavelEvent(TipoDocumentoAi.CANDIDATO, salvo.getId(), false));
         return CandidatoMapper.toResponseDTO(salvo);
     }
 
@@ -118,6 +123,7 @@ public class CandidatoService {
         CandidatoEntity salvo = candidatoRepository.save(candidato);
         auditoriaService.registrar(AcaoAuditoria.ATUALIZAR, "CANDIDATO", id.toString(),
                 "Candidato atualizado (status=" + salvo.getStatus().name() + ")");
+        eventPublisher.publishEvent(new EntidadeIndexavelEvent(TipoDocumentoAi.CANDIDATO, salvo.getId(), false));
         return CandidatoMapper.toResponseDTO(salvo);
     }
 
@@ -125,6 +131,7 @@ public class CandidatoService {
         CandidatoEntity candidato = buscarEntidadePorId(id);
         candidatoRepository.delete(candidato);
         auditoriaService.registrar(AcaoAuditoria.EXCLUIR, "CANDIDATO", id.toString(), "Candidato excluído logicamente.");
+        eventPublisher.publishEvent(new EntidadeIndexavelEvent(TipoDocumentoAi.CANDIDATO, id, true));
     }
 
     private TrilhaEntity buscarTrilhaOpcional(Integer trilhaId) {

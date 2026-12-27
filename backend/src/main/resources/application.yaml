@@ -116,3 +116,9 @@ security:
   bootstrap:
     admin-email: ${ADMIN_BOOTSTRAP_EMAIL:}
     admin-password: ${ADMIN_BOOTSTRAP_PASSWORD:}
+
+alocahub:
+  ai:
+    rag:
+      similarity-threshold: ${AI_RAG_SIMILARITY_THRESHOLD:0.45}
+      default-top-k: ${AI_RAG_DEFAULT_TOP_K:5}

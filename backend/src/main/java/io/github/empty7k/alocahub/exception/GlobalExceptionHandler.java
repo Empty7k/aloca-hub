@@ -190,6 +190,17 @@ public class GlobalExceptionHandler {
         );
     }
 
+    @ExceptionHandler(ServicoIndisponivelException.class)
+    public ResponseEntity<ProblemDetail> tratarServicoIndisponivel(ServicoIndisponivelException ex) {
+        log.warn("Serviço temporariamente indisponível: {}", ex.getMessage());
+
+        return criarProblemDetail(
+                HttpStatus.SERVICE_UNAVAILABLE,
+                "Serviço indisponível",
+                ex.getMessage()
+        );
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ProblemDetail> tratarErroInterno(Exception ex) {
         log.error("Erro inesperado na aplicação: {}", ex.getMessage(), ex);

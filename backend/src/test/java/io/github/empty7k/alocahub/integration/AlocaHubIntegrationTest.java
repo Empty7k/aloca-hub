@@ -2,6 +2,14 @@ package io.github.empty7k.alocahub.integration;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.ai.chat.messages.AssistantMessage;
+import org.springframework.ai.chat.metadata.ChatResponseMetadata;
+import org.springframework.ai.chat.metadata.DefaultUsage;
+import org.springframework.ai.chat.model.ChatModel;
+import org.springframework.ai.chat.model.ChatResponse;
+import org.springframework.ai.chat.model.Generation;
+import org.springframework.ai.chat.prompt.ChatOptions;
+import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.document.Document;
 import org.springframework.ai.embedding.Embedding;
 import org.springframework.ai.embedding.EmbeddingModel;
@@ -695,8 +703,63 @@ class AlocaHubIntegrationTest {
                 .doesNotContain(idPython);
     }
 
+    @Test
+    void deveIndexarEResponderViaRagComFontesERecusarForaDoDominio() throws Exception {
+        mockMvc.perform(post("/api/ai/reindexar")
+                        .header("Authorization", bearerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalDocumentos").isNumber());
+
+        // Pergunta aderente ao domínio (encontra documentos com vetor Java/Spring)
+        mockMvc.perform(post("/api/ai/ask")
+                        .header("Authorization", bearerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"pergunta\":\"Quem tem experiência em Java e Spring?\",\"topK\":3}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.fundamentada").value(true))
+                .andExpect(jsonPath("$.fontes").isNotEmpty())
+                .andExpect(jsonPath("$.tokensTotal").value(60));
+
+        // Pergunta totalmente fora do domínio (threshold > similaridade -> contexto vazio -> recusa segura)
+        mockMvc.perform(post("/api/ai/ask")
+                        .header("Authorization", bearerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"pergunta\":\"Receita de bolo de cenoura com cobertura de chocolate\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.fundamentada").value(false))
+                .andExpect(jsonPath("$.fontes").isEmpty());
+
+        mockMvc.perform(get("/auditoria").header("Authorization", bearerToken).param("recurso", "AI_RAG"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page.totalElements").isNumber());
+    }
+
     @TestConfiguration
     static class DeterministicEmbeddingConfig {
+
+        @Bean
+        @Primary
+        ChatModel deterministicChatModel() {
+            return new ChatModel() {
+                @Override
+                public ChatResponse call(Prompt prompt) {
+                    String content = prompt.getContents();
+                    boolean semContexto = content.contains("Não foram encontrados registros relevantes");
+                    String reply = semContexto
+                            ? "Não encontrei registros suficientes na base do AlocaHub para responder com segurança."
+                            : "Com base nos registros recuperados do AlocaHub, encontrei perfis compatíveis.";
+                    ChatResponseMetadata metadata = ChatResponseMetadata.builder()
+                            .usage(new DefaultUsage(40, 20, 60))
+                            .build();
+                    return new ChatResponse(List.of(new Generation(new AssistantMessage(reply))), metadata);
+                }
+
+                @Override
+                public ChatOptions getOptions() {
+                    return ChatOptions.builder().build();
+                }
+            };
+        }
 
         @Bean
         @Primary
@@ -737,7 +800,11 @@ class AlocaHubIntegrationTest {
                     if (normalizado.contains("etl") || normalizado.contains("spark")) {
                         vetor[3] = 0.8f;
                     }
-                    vetor[4] = 0.01f;
+                    if (normalizado.contains("bolo") || normalizado.contains("receita")) {
+                        vetor[10] = 1.0f;
+                    } else {
+                        vetor[4] = 0.01f;
+                    }
                     return vetor;
                 }
             };

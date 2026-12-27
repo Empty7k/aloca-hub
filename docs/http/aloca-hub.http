@@ -127,3 +127,18 @@ Authorization: Bearer {{accessToken}}
 ### 16. Métricas Actuator (ADMIN)
 GET {{baseUrl}}/actuator/metrics
 Authorization: Bearer {{accessToken}}
+
+### 17. Reindexar vetores no pgvector (ADMIN / GESTOR)
+POST {{baseUrl}}/api/ai/reindexar
+Authorization: Bearer {{accessToken}}
+
+### 18. Consultar Assistente IA via RAG (com fontes e recusa segura)
+POST {{baseUrl}}/api/ai/ask
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "pergunta": "Quem tem experiência em Java e está disponível?",
+  "tipo": "COLABORADOR",
+  "topK": 5
+}

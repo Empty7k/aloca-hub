@@ -1,5 +1,7 @@
 package io.github.empty7k.alocahub.service;
 
+import io.github.empty7k.alocahub.ai.EntidadeIndexavelEvent;
+import io.github.empty7k.alocahub.ai.TipoDocumentoAi;
 import io.github.empty7k.alocahub.dto.vaga.VagaRequestDTO;
 import io.github.empty7k.alocahub.dto.vaga.VagaResponseDTO;
 import io.github.empty7k.alocahub.entity.CargoEntity;
@@ -20,6 +22,7 @@ import io.github.empty7k.alocahub.repository.TrilhaRepository;
 import io.github.empty7k.alocahub.repository.VagaRepository;
 import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
@@ -45,6 +48,7 @@ public class VagaService {
     private final TrilhaRepository trilhaRepository;
     private final LinguagemRepository linguagemRepository;
     private final AuditoriaService auditoriaService;
+    private final ApplicationEventPublisher eventPublisher;
 
     public VagaResponseDTO criar(VagaRequestDTO request) {
         EmpresaEntity empresa = buscarEmpresaAtiva(request.empresaId());
@@ -70,6 +74,7 @@ public class VagaService {
         VagaEntity salva = vagaRepository.save(vaga);
         auditoriaService.registrar(AcaoAuditoria.CRIAR, "VAGA", salva.getId().toString(),
                 "Vaga criada (status=" + salva.getStatus().name() + ")");
+        eventPublisher.publishEvent(new EntidadeIndexavelEvent(TipoDocumentoAi.VAGA, salva.getId(), false));
         return VagaMapper.toResponseDTO(salva);
     }
 
@@ -139,6 +144,7 @@ public class VagaService {
         VagaEntity salva = vagaRepository.save(vaga);
         auditoriaService.registrar(AcaoAuditoria.ATUALIZAR, "VAGA", id.toString(),
                 "Vaga atualizada (status=" + salva.getStatus().name() + ")");
+        eventPublisher.publishEvent(new EntidadeIndexavelEvent(TipoDocumentoAi.VAGA, salva.getId(), false));
         return VagaMapper.toResponseDTO(salva);
     }
 
@@ -156,6 +162,7 @@ public class VagaService {
 
         VagaEntity salva = vagaRepository.save(vaga);
         auditoriaService.registrar(AcaoAuditoria.ENCERRAR, "VAGA", id.toString(), "Vaga fechada.");
+        eventPublisher.publishEvent(new EntidadeIndexavelEvent(TipoDocumentoAi.VAGA, salva.getId(), false));
         return VagaMapper.toResponseDTO(salva);
     }
 
@@ -163,6 +170,7 @@ public class VagaService {
         VagaEntity vaga = buscarEntidadePorId(id);
         vagaRepository.delete(vaga);
         auditoriaService.registrar(AcaoAuditoria.EXCLUIR, "VAGA", id.toString(), "Vaga excluída logicamente.");
+        eventPublisher.publishEvent(new EntidadeIndexavelEvent(TipoDocumentoAi.VAGA, id, true));
     }
 
     private EmpresaEntity buscarEmpresaAtiva(UUID empresaId) {

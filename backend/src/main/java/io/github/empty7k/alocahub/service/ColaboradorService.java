@@ -1,5 +1,7 @@
 package io.github.empty7k.alocahub.service;
 
+import io.github.empty7k.alocahub.ai.EntidadeIndexavelEvent;
+import io.github.empty7k.alocahub.ai.TipoDocumentoAi;
 import io.github.empty7k.alocahub.dto.colaborador.ColaboradorRequestDTO;
 import io.github.empty7k.alocahub.dto.colaborador.ColaboradorResponseDTO;
 import io.github.empty7k.alocahub.entity.CandidatoEntity;
@@ -23,6 +25,7 @@ import io.github.empty7k.alocahub.repository.TrilhaRepository;
 import jakarta.persistence.criteria.Join;
 import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
@@ -50,6 +53,7 @@ public class ColaboradorService {
     private final CandidatoRepository candidatoRepository;
     private final LinguagemRepository linguagemRepository;
     private final AuditoriaService auditoriaService;
+    private final ApplicationEventPublisher eventPublisher;
 
     public ColaboradorResponseDTO criar(ColaboradorRequestDTO request) {
         String email = request.emailCorporativo().strip().toLowerCase(Locale.ROOT);
@@ -77,6 +81,7 @@ public class ColaboradorService {
         ColaboradorEntity salvo = colaboradorRepository.save(colaborador);
         auditoriaService.registrar(AcaoAuditoria.CRIAR, "COLABORADOR", salvo.getId().toString(),
                 "Colaborador cadastrado (status=" + salvo.getStatus().name() + ")");
+        eventPublisher.publishEvent(new EntidadeIndexavelEvent(TipoDocumentoAi.COLABORADOR, salvo.getId(), false));
         return ColaboradorMapper.toResponseDTO(salvo);
     }
 
@@ -169,6 +174,7 @@ public class ColaboradorService {
         ColaboradorEntity salvo = colaboradorRepository.save(colaborador);
         auditoriaService.registrar(AcaoAuditoria.ATUALIZAR, "COLABORADOR", id.toString(),
                 "Colaborador atualizado (status=" + salvo.getStatus().name() + ")");
+        eventPublisher.publishEvent(new EntidadeIndexavelEvent(TipoDocumentoAi.COLABORADOR, salvo.getId(), false));
         return ColaboradorMapper.toResponseDTO(salvo);
     }
 
@@ -177,6 +183,7 @@ public class ColaboradorService {
         colaboradorRepository.delete(colaborador);
         auditoriaService.registrar(AcaoAuditoria.EXCLUIR, "COLABORADOR", id.toString(),
                 "Colaborador excluído logicamente.");
+        eventPublisher.publishEvent(new EntidadeIndexavelEvent(TipoDocumentoAi.COLABORADOR, id, true));
     }
 
     private CargoEntity buscarCargo(Integer cargoId) {

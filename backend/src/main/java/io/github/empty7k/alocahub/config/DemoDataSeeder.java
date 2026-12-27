@@ -1,5 +1,6 @@
 package io.github.empty7k.alocahub.config;
 
+import io.github.empty7k.alocahub.ai.AiIndexacaoService;
 import io.github.empty7k.alocahub.entity.AlocacaoEntity;
 import io.github.empty7k.alocahub.entity.CandidatoEntity;
 import io.github.empty7k.alocahub.entity.CandidaturaEntity;
@@ -33,6 +34,7 @@ import io.github.empty7k.alocahub.repository.UsuarioRepository;
 import io.github.empty7k.alocahub.repository.VagaRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
@@ -72,6 +74,7 @@ public class DemoDataSeeder implements ApplicationRunner {
     private final VagaRepository vagaRepository;
     private final CandidaturaRepository candidaturaRepository;
     private final PasswordEncoder passwordEncoder;
+    private final ObjectProvider<AiIndexacaoService> aiIndexacaoServiceProvider;
 
     @Value("${alocahub.demo.default-password:Demo@AlocaHub2026!}")
     private String defaultPassword;
@@ -349,6 +352,16 @@ public class DemoDataSeeder implements ApplicationRunner {
                 .build());
 
         log.info("Carga inicial demo concluída com sucesso (empresas, vagas, candidatos, colaboradores, alocações e usuários).");
+
+        AiIndexacaoService indexacaoService = aiIndexacaoServiceProvider.getIfAvailable();
+        if (indexacaoService != null) {
+            try {
+                indexacaoService.reindexarTudo();
+            } catch (RuntimeException ex) {
+                log.warn("Reindexação vetorial demo ignorada (provedor de embeddings indisponível): {}",
+                        ex.getMessage());
+            }
+        }
     }
 
     private void semearUsuarios() {
