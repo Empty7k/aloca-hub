@@ -5,13 +5,15 @@ import io.github.empty7k.alocahub.enums.StatusColaborador;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 import java.util.UUID;
 
-public interface ColaboradorRepository extends JpaRepository<ColaboradorEntity, UUID> {
+public interface ColaboradorRepository
+        extends JpaRepository<ColaboradorEntity, UUID>, JpaSpecificationExecutor<ColaboradorEntity> {
 
     @Query("SELECT c FROM ColaboradorEntity c ORDER BY LOWER(c.nome) ASC")
     Page<ColaboradorEntity> listarAtivos(Pageable pageable);

@@ -12,6 +12,10 @@ public final class ColaboradorMapper {
     }
 
     public static ColaboradorResponseDTO toResponseDTO(ColaboradorEntity colaborador) {
+        return toResponseDTO(colaborador, 0);
+    }
+
+    public static ColaboradorResponseDTO toResponseDTO(ColaboradorEntity colaborador, int ocupacaoAtualPercentual) {
         List<Integer> linguagemIds = colaborador.getLinguagens() == null
                 ? List.of()
                 : colaborador.getLinguagens().stream()
@@ -30,7 +34,8 @@ public final class ColaboradorMapper {
                 colaborador.getSenioridade(),
                 colaborador.getStatus(),
                 colaborador.getDataAdmissao(),
-                linguagemIds
+                linguagemIds,
+                ocupacaoAtualPercentual
         );
     }
 }

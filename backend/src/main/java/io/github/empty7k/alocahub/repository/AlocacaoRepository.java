@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 
@@ -57,4 +58,21 @@ public interface AlocacaoRepository
     List<AlocacaoEntity> findAlocacoesAtivasVencendoAte(
             @Param("inicio") LocalDate inicio,
             @Param("limite") LocalDate limite);
+
+    @Query("""
+            SELECT a.colaborador.id, COALESCE(SUM(a.percentualDedicacao), 0)
+            FROM AlocacaoEntity a
+            WHERE a.status = io.github.empty7k.alocahub.enums.StatusAlocacao.ATIVA
+            GROUP BY a.colaborador.id
+            """)
+    List<Object[]> somarDedicacaoAtivaPorColaborador();
+
+    @Query("""
+            SELECT a.colaborador.id, COALESCE(SUM(a.percentualDedicacao), 0)
+            FROM AlocacaoEntity a
+            WHERE a.status = io.github.empty7k.alocahub.enums.StatusAlocacao.ATIVA
+              AND a.colaborador.id IN :colaboradorIds
+            GROUP BY a.colaborador.id
+            """)
+    List<Object[]> somarDedicacaoAtivaPorColaboradores(@Param("colaboradorIds") Collection<UUID> colaboradorIds);
 }

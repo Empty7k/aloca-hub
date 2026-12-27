@@ -33,7 +33,7 @@ class DashboardControllerTest {
     void deveRetornarResumoDoDashboardParaUsuarioAutenticado() throws Exception {
         when(dashboardService.obterResumo(30)).thenReturn(new DashboardResumoResponseDTO(
                 2, 8, 5, 2, 3, 60.0, 4, 3, 1,
-                Map.of("SENIOR", 3L), Map.of("EM_ANALISE", 5L), List.of()));
+                Map.of("SENIOR", 3L), Map.of("EM_ANALISE", 5L), List.of(), 1, 2));
 
         mockMvc.perform(get("/dashboard/resumo"))
                 .andExpect(status().isUnauthorized());
@@ -42,6 +42,8 @@ class DashboardControllerTest {
                         .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_VISUALIZADOR"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.taxaOcupacaoPercentual").value(60.0))
-                .andExpect(jsonPath("$.vagasAbertas").value(4));
+                .andExpect(jsonPath("$.vagasAbertas").value(4))
+                .andExpect(jsonPath("$.colaboradoresParcialmenteAlocados").value(1))
+                .andExpect(jsonPath("$.colaboradoresTotalmenteAlocados").value(2));
     }
 }

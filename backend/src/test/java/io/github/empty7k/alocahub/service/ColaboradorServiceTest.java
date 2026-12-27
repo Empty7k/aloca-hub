@@ -9,6 +9,7 @@ import io.github.empty7k.alocahub.enums.Senioridade;
 import io.github.empty7k.alocahub.enums.StatusCandidato;
 import io.github.empty7k.alocahub.enums.StatusColaborador;
 import io.github.empty7k.alocahub.exception.RecursoJaExisteException;
+import io.github.empty7k.alocahub.repository.AlocacaoRepository;
 import io.github.empty7k.alocahub.repository.CandidatoRepository;
 import io.github.empty7k.alocahub.repository.CargoRepository;
 import io.github.empty7k.alocahub.repository.ColaboradorRepository;
@@ -20,7 +21,13 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.jpa.domain.Specification;
+
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -36,6 +43,8 @@ class ColaboradorServiceTest {
 
     @Mock
     private ColaboradorRepository colaboradorRepository;
+    @Mock
+    private AlocacaoRepository alocacaoRepository;
     @Mock
     private CargoRepository cargoRepository;
     @Mock
@@ -85,5 +94,34 @@ class ColaboradorServiceTest {
 
         assertThatThrownBy(() -> colaboradorService.criar(request))
                 .isInstanceOf(RecursoJaExisteException.class);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void deveRetornarOcupacaoAtualEmBuscaEListagemComFiltros() {
+        UUID colabId = UUID.randomUUID();
+        ColaboradorEntity colab = ColaboradorEntity.builder()
+                .id(colabId)
+                .nome("Bruno Silva")
+                .emailCorporativo("bruno@empresa.com")
+                .cargo(CargoEntity.builder().id(1).nome("Engenheiro").build())
+                .senioridade(Senioridade.PLENO)
+                .status(StatusColaborador.ALOCADO)
+                .dataAdmissao(LocalDate.of(2026, 1, 10))
+                .build();
+
+        when(colaboradorRepository.findById(colabId)).thenReturn(Optional.of(colab));
+        when(colaboradorRepository.findAll(any(Specification.class), any(PageRequest.class)))
+                .thenReturn(new PageImpl<>(List.of(colab), PageRequest.of(0, 10), 1));
+        when(alocacaoRepository.somarDedicacaoAtivaPorColaboradores(List.of(colabId)))
+                .thenReturn(List.<Object[]>of(new Object[]{colabId, 60L}));
+
+        ColaboradorResponseDTO detalhe = colaboradorService.buscarPorId(colabId);
+        assertThat(detalhe.ocupacaoAtualPercentual()).isEqualTo(60);
+
+        Page<ColaboradorResponseDTO> pagina = colaboradorService.listar(
+                "bruno", StatusColaborador.ALOCADO, Senioridade.PLENO, 1, 2, 4, PageRequest.of(0, 10));
+        assertThat(pagina.getContent()).hasSize(1);
+        assertThat(pagina.getContent().getFirst().ocupacaoAtualPercentual()).isEqualTo(60);
     }
 }

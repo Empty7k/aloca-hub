@@ -59,6 +59,12 @@ class DashboardServiceTest {
                 .thenReturn(List.<Object[]>of(new Object[]{Senioridade.SENIOR, 2L}, new Object[]{Senioridade.PLENO, 2L}));
         when(candidatoRepository.contarPorStatus())
                 .thenReturn(List.<Object[]>of(new Object[]{StatusCandidato.EM_ANALISE, 6L}));
+        when(alocacaoRepository.somarDedicacaoAtivaPorColaborador())
+                .thenReturn(List.<Object[]>of(
+                        new Object[]{UUID.randomUUID(), 100L},
+                        new Object[]{UUID.randomUUID(), 60L},
+                        new Object[]{UUID.randomUUID(), 100L}
+                ));
 
         AlocacaoEntity vencendo = AlocacaoEntity.builder()
                 .id(UUID.randomUUID())
@@ -76,5 +82,7 @@ class DashboardServiceTest {
         assertThat(resumo.colaboradoresPorSenioridade()).containsEntry("SENIOR", 2L);
         assertThat(resumo.candidatosPorStatus()).containsEntry("EM_ANALISE", 6L);
         assertThat(resumo.alocacoesProximasVencimento()).hasSize(1);
+        assertThat(resumo.colaboradoresParcialmenteAlocados()).isEqualTo(1L);
+        assertThat(resumo.colaboradoresTotalmenteAlocados()).isEqualTo(2L);
     }
 }
