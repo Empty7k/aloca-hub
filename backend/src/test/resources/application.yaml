@@ -19,6 +19,11 @@ spring:
     model:
       chat: none
       embedding: none
+      audio:
+        speech: none
+        transcription: none
+      image: none
+      moderation: none
     ollama:
       init:
         pull-model-strategy: never

@@ -29,6 +29,11 @@ spring:
     model:
       chat: ${AI_CHAT_PROVIDER:ollama}
       embedding: ${AI_EMBEDDING_PROVIDER:ollama}
+      audio:
+        speech: ${AI_AUDIO_SPEECH_PROVIDER:none}
+        transcription: ${AI_AUDIO_TRANSCRIPTION_PROVIDER:none}
+      image: ${AI_IMAGE_PROVIDER:none}
+      moderation: ${AI_MODERATION_PROVIDER:none}
     ollama:
       base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
       init:
