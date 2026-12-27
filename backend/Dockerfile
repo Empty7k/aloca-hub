@@ -11,7 +11,7 @@ COPY src src
 RUN ./mvnw -B package -DskipTests && cp target/aloca-hub-*.jar /workspace/app.jar
 
 FROM eclipse-temurin:21-jre-alpine AS runtime
-RUN addgroup -S alocahub && adduser -S -G alocahub alocahub
+RUN apk upgrade --no-cache && addgroup -S alocahub && adduser -S -G alocahub alocahub
 
 WORKDIR /app
 COPY --from=builder --chown=alocahub:alocahub /workspace/app.jar /app/app.jar
