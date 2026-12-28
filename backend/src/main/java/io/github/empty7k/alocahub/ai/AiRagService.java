@@ -55,6 +55,7 @@ import java.util.stream.Collectors;
 public class AiRagService {
 
     private static final Pattern STATUS_PATTERN = Pattern.compile("^[A-Z_]{2,30}$");
+    private static final Pattern CONTROL_CHARS_PATTERN = Pattern.compile("[\\p{Cntrl}&&[^\\n\\t]]");
 
     private static final Set<String> ROLES_ACESSO_RECRUTAMENTO = Set.of(
             "ROLE_ADMIN", "ROLE_GESTOR", "ROLE_RECRUTADOR");
@@ -145,6 +146,7 @@ public class AiRagService {
         List<String> ferramentasAcionadas = Collections.synchronizedList(new ArrayList<>());
         List<AiSimulacaoAlocacaoDTO> simulacoes = Collections.synchronizedList(new ArrayList<>());
         boolean usarFerramentas = request.habilitarFerramentas() == null || request.habilitarFerramentas();
+        String perguntaSanitizada = sanitizarPergunta(request.pergunta());
 
         long inicio = System.currentTimeMillis();
         ChatResponse chatResponse;
@@ -162,13 +164,13 @@ public class AiRagService {
                     .advisors(ragAdvisor, toolCallingAdvisor)
                     .tools(alocacaoAiTools)
                     .toolContext(toolContextMap)
-                    .user(request.pergunta().strip())
+                    .user(perguntaSanitizada)
                     .call()
                     .chatResponse();
         } else {
             chatResponse = chatClient.prompt()
                     .advisors(ragAdvisor)
-                    .user(request.pergunta().strip())
+                    .user(perguntaSanitizada)
                     .call()
                     .chatResponse();
         }
@@ -331,6 +333,17 @@ public class AiRagService {
         }
         return ToolCallLimitExceededException.FINISH_REASON.equals(
                 response.getResult().getMetadata().getFinishReason());
+    }
+
+    private String sanitizarPergunta(String raw) {
+        if (raw == null) {
+            throw new RequisicaoInvalidaException("A pergunta é obrigatória.");
+        }
+        String sanitizada = CONTROL_CHARS_PATTERN.matcher(raw).replaceAll("").strip();
+        if (sanitizada.isEmpty()) {
+            throw new RequisicaoInvalidaException("A pergunta contém apenas caracteres inválidos.");
+        }
+        return sanitizada;
     }
 
     private String extrairConteudo(ChatResponse response) {

@@ -172,3 +172,27 @@ Entregar a experiência ponta a ponta no navegador mantendo o Design System **Mo
   - `location /api/ { proxy_pass http://api:8080/; }` espelha exatamente o rewrite do `vite.config.ts` (com barra final, removendo apenas o primeiro `/api/` para que `/api/api/ai/ask` chegue como `/api/ai/ask` no Spring Boot).
   - Mantém imagem leve, não-root e pronta para validação no Docker Compose (`postgres` + `api` + `web`).
 - **Vitest + React Testing Library em `vitest.config.ts` separado:** valida os fluxos críticos (confirmação manual no `SimulacaoCard` e envio/evidências/recusa no `AssistenteIaPage`) sem conflitar com os tipos do `vite.config.ts` no `tsc -b`.
+
+---
+
+## 8. Semana 5 — Avaliação de Qualidade (20 Cenários), Auditoria de Segurança e Fechamento
+
+### Objetivo
+Fechar o ciclo de 5 semanas com métricas reproduzíveis de confiabilidade/segurança da IA, endurecimento ponta a ponta (backend, frontend, Nginx e CI) e documentação executiva pronta para portfólio.
+
+### O que foi implementado
+- **Suíte de avaliação determinística de 20 cenários:** `backend/src/test/resources/ai/eval-dataset.json` + `AiEvaluationSuiteTest.java` (8 `IN_DOMAIN_RAG`, 4 `TOOL_CALLING`, 5 `OUT_OF_DOMAIN`, 3 `SECURITY_GUARDRAIL`) — resultado **20/20 (100%)**.
+- **6 endurecimentos reais de segurança** (detalhados em [`docs/RELATORIO_AVALIACAO_IA.md`](RELATORIO_AVALIACAO_IA.md)):
+  1. Paridade RBAC/LGPD em `GET /candidatos/**`, `GET /candidaturas/**`, `GET /vagas/{id}/matching` e rotas do frontend.
+  2. Bucket dedicado `"ai"` no `RateLimitFilter` (`RATE_LIMIT_AI_RPM=20`).
+  3. Proteção contra *IP spoofing* em `AuditoriaService.extrairIpOrigem()` respeitando `trust-proxy-headers`.
+  4. Sanitização de caracteres de controle em `AiRagService.sanitizarPergunta()`.
+  5. CSP estrita (`script-src 'self'`, sem script inline via `frontend/public/theme-init.js`), `Permissions-Policy` no Nginx e `apk upgrade --no-cache` no `frontend/Dockerfile`.
+  6. Trivy bloqueante (`exit-code: '1'`) tanto na imagem backend quanto na imagem frontend no `.github/workflows/ci.yml`.
+- **Testes adicionais:** `SecurityHardeningWebMvcTest`, bucket IA em `RateLimitFilterTest`, *trust-proxy* em `AuditoriaServiceTest`, sanitização em `AiRagServiceTest`, refresh *single-flight* / RFC 9457 em `api.test.ts`, erros `403`/`429`/`503` em `AssistenteIaPage.test.tsx` e RBAC em `AlocacoesPage.test.tsx`.
+- **Documentação executiva:** [`docs/RELATORIO_AVALIACAO_IA.md`](RELATORIO_AVALIACAO_IA.md) e [`docs/ROTEIRO_DEMO.md`](ROTEIRO_DEMO.md).
+
+### Decisões e Porquê
+- **Trivy bloqueante (`exit-code: '1'`) apenas após estabilizar `apk upgrade` e Spring Boot `4.2.1`:** transforma segurança de container em *quality gate* real no PR sem quebrar o desenvolvimento com CVEs já corrigidas.
+- **Script anti-FOUC externo (`/theme-init.js`):** preserva zero *flash* de tema no carregamento e permite manter `script-src 'self'` sem `'unsafe-inline'` na CSP.
+- **Dataset versionado no Git (`eval-dataset.json`):** garante avaliação reproduzível e comparável a cada evolução de prompt, limiar de similaridade ou modelo LLM.

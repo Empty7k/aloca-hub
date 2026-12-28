@@ -83,21 +83,25 @@ export function App() {
                   <Route
                     path="/candidatos"
                     element={
-                      <ModulePlaceholderPage
-                        title="Candidatos"
-                        phase="10C"
-                        description="Banco de talentos com filtros por status, trilha e competências técnicas."
-                      />
+                      <ProtectedRoute roles={['ADMIN', 'GESTOR', 'RECRUTADOR']}>
+                        <ModulePlaceholderPage
+                          title="Candidatos"
+                          phase="10C"
+                          description="Banco de talentos com filtros por status, trilha e competências técnicas."
+                        />
+                      </ProtectedRoute>
                     }
                   />
                   <Route
                     path="/candidaturas"
                     element={
-                      <ModulePlaceholderPage
-                        title="Candidaturas"
-                        phase="10C"
-                        description="Acompanhamento de etapas do processo seletivo sincronizado com o status do candidato."
-                      />
+                      <ProtectedRoute roles={['ADMIN', 'GESTOR', 'RECRUTADOR']}>
+                        <ModulePlaceholderPage
+                          title="Candidaturas"
+                          phase="10C"
+                          description="Acompanhamento de etapas do processo seletivo sincronizado com o status do candidato."
+                        />
+                      </ProtectedRoute>
                     }
                   />
                   <Route path="/catalogos" element={<CatalogosPage />} />

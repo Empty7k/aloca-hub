@@ -67,6 +67,9 @@ public class SecurityConfig {
     @Value("${security.rate-limit.api-requests-per-minute:120}")
     private int apiRequestsPerMinute;
 
+    @Value("${security.rate-limit.ai-requests-per-minute:20}")
+    private int aiRequestsPerMinute;
+
     @Value("${security.rate-limit.trust-proxy-headers:false}")
     private boolean trustProxyHeaders;
 
@@ -146,6 +149,7 @@ public class SecurityConfig {
                 rateLimitEnabled,
                 loginRequestsPerMinute,
                 apiRequestsPerMinute,
+                aiRequestsPerMinute,
                 trustProxyHeaders,
                 new InMemoryRateLimitStore(),
                 objectMapper);
@@ -192,8 +196,11 @@ public class SecurityConfig {
                                 "/cargos/**", "/cursos/**", "/instituicoes/**", "/linguagens/**", "/trilhas/**"
                         ).hasAnyRole("ADMIN", "RECRUTADOR")
                         .requestMatchers(HttpMethod.GET,
-                                "/empresas/**", "/candidatos/**", "/colaboradores/**", "/alocacoes/**",
-                                "/vagas/**", "/candidaturas/**", "/dashboard/**"
+                                "/candidatos/**", "/candidaturas/**"
+                        ).hasAnyRole("ADMIN", "GESTOR", "RECRUTADOR")
+                        .requestMatchers(HttpMethod.GET,
+                                "/empresas/**", "/colaboradores/**", "/alocacoes/**",
+                                "/vagas/**", "/dashboard/**"
                         ).authenticated()
                         .requestMatchers(HttpMethod.POST,
                                 "/empresas/**", "/candidatos/**", "/colaboradores/**", "/alocacoes/**",

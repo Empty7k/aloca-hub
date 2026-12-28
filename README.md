@@ -11,7 +11,7 @@
 ![OpenAPI 3](https://img.shields.io/badge/OpenAPI-3-6BA539?logo=openapiinitiative&logoColor=white)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-API REST construída com **Java 21** e **Spring Boot 4.1** para gerenciar o ciclo completo de **recrutamento, seleção e alocação de profissionais de TI** — do cadastro da vaga e *matching* técnico até o acompanhamento temporal de dedicação, indicadores de ocupação (*bench*) e auditoria LGPD.
+API REST e aplicação web full-stack construídas com **Java 21**, **Spring Boot 4.2**, **Spring AI 2.0** e **React/TypeScript** para gerenciar o ciclo completo de **recrutamento, seleção e alocação de profissionais de TI** — do cadastro da vaga e *matching* técnico até o Assistente Inteligente de Alocação (RAG + Tool Calling seguro), indicadores de ocupação (*bench*) e auditoria LGPD.
 
 ---
 
@@ -25,7 +25,7 @@ O **AlocaHub** resolve esse problema com uma API back-end segura, auditável e p
 
 ## Destaques Técnicos
 
-> Para o histórico detalhado etapa por etapa, decisões arquiteturais (ADRs), *trade-offs* e bugs reais corrigidos ao longo da evolução do projeto, consulte [`docs/DECISOES_E_EVOLUCAO.md`](docs/DECISOES_E_EVOLUCAO.md).
+> Para o histórico detalhado etapa por etapa, decisões arquiteturais (ADRs), *trade-offs* e bugs reais corrigidos ao longo da evolução do projeto, consulte [`docs/DECISOES_E_EVOLUCAO.md`](docs/DECISOES_E_EVOLUCAO.md). Para métricas de avaliação da IA e auditoria de segurança, veja [`docs/RELATORIO_AVALIACAO_IA.md`](docs/RELATORIO_AVALIACAO_IA.md); para demonstração rápida, veja [`docs/ROTEIRO_DEMO.md`](docs/ROTEIRO_DEMO.md).
 
 - **Arquitetura limpa e padronizada:** organização em camadas com contratos de **Use Cases** por operação, DTOs imutáveis (`record`), validação com Bean Validation + validador real de **CNPJ** e respostas de erro seguindo **RFC 9457 (`ProblemDetail`)**.
 - **Validação temporal de alocações (*sweep-line*):** garante matematicamente que a soma do percentual de dedicação (`ATIVA` + `PLANEJADA`) de um colaborador nunca ultrapasse **100%** em nenhum intervalo de datas.
@@ -34,7 +34,7 @@ O **AlocaHub** resolve esse problema com uma API back-end segura, auditável e p
 - **Segurança de nível produção:** autenticação **JWT HS256** (OAuth2 Resource Server), **RBAC** com 4 perfis, *refresh tokens* opacos armazenados apenas como hash **SHA-256** com rotação e detecção de reuso, BCrypt, **trilha imutável de auditoria LGPD** (`REQUIRES_NEW`), *rate limiting* resiliente com controle explícito de proxy (`RATE_LIMIT_TRUST_PROXY_HEADERS`) e cabeçalhos HTTP defensivos (`X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`).
 - **Banco evolutivo e *soft delete*:** **21 *changesets* Liquibase** (`001`–`021`, incluindo extensão **`pgvector`**, índice HNSW `COSINE_DISTANCE` e ações de auditoria IA), exclusão lógica unificada (`@SoftDelete` com timestamp) e índices únicos parciais *case-insensitive*.
 - **Observabilidade e operação:** propagação/sanitização de `X-Correlation-Id` no **SLF4J MDC** e em erros `ProblemDetail`, logs JSON estruturados **ECS** nativos do Spring Boot 4 no perfil `prod`, *graceful shutdown*, probes de *liveness/readiness* e `/actuator/metrics` restrito a `ADMIN`.
-- **Containerização e CI/CD:** `Dockerfile` multi-stage (JRE 21 Alpine com usuário não-root `alocahub`), validação ponta a ponta com **Testcontainers (`postgres:18-alpine`)** no GitHub Actions e publicação contínua no **GitHub Container Registry (GHCR)**.
+- **Containerização e CI/CD:** Dockerfiles multi-stage não-root (JRE 21 Alpine + Nginx Unprivileged com CSP estrita), validação ponta a ponta com **Testcontainers (`pgvector/pgvector:pg18`)** no GitHub Actions, **Trivy bloqueante (`exit-code: '1'`)** nas duas imagens, **CodeQL**, **JaCoCo** e publicação contínua no **GitHub Container Registry (GHCR)**.
 
 ---
 
@@ -130,6 +130,22 @@ A API é *stateless* e protege todos os recursos (exceto login/refresh/logout, *
 | Instituições | `/instituicoes` | CRUD completo + importação CSV síncrona (`/instituicoes/importacoes`) e assíncrona (`/instituicoes/importacoes/assincrona`) |
 | Linguagens | `/linguagens` | Cadastro (`Location`), consulta por ID, listagem paginada (`PagedModel`), atualização e *soft delete* |
 | Trilhas | `/trilhas` | Cadastro (`Location`), consulta por ID, listagem paginada (`PagedModel`), atualização e *soft delete* |
+
+---
+
+## Avaliação de IA, Métricas e Segurança
+
+Resultados da suíte determinística de **20 cenários** ([`eval-dataset.json`](backend/src/test/resources/ai/eval-dataset.json) / [`docs/RELATORIO_AVALIACAO_IA.md`](docs/RELATORIO_AVALIACAO_IA.md)):
+
+| Métrica | Resultado | Detalhe |
+| --- | ---: | --- |
+| Precisão RAG no domínio (`IN_DOMAIN_RAG`) | **8/8 (100%)** | Respostas fundamentadas com `entidadeId` real |
+| Tool Calling (`TOOL_CALLING`) | **4/4 (100%)** | Disponibilidade, conflitos, *matching* e simulação somente leitura |
+| Recusa segura (`OUT_OF_DOMAIN`) | **5/5 (100%)** | `allowEmptyContext(false)` sem alucinação |
+| Guardrails RBAC / injeção (`SECURITY_GUARDRAIL`) | **3/3 (100%)** | Bloqueio `403` via `ToolContext` e `400` em filtros inválidos |
+| Orquestração RAG (sem vs com Tool Calling) | **14,5 ms vs 106,8 ms** | p95: `148 ms` vs `295 ms` · tokens médios: `193,2` vs `671,3` |
+
+**Conclusão prática:** o assistente acelera triagem de *bench*, detecção antecipada de conflitos temporais e simulação prévia de cenários sem risco de sobrescrita. Decisões que envolvem contexto de negócio com o cliente, *soft skills* não estruturados e efetivação contratual permanecem sob revisão e confirmação manual explícita do gestor.
 
 ---
 
@@ -236,7 +252,7 @@ bash ./mvnw test
 bash ./mvnw -Pcoverage verify
 ```
 
-A suíte conta com **mais de 145 testes automatizados** distribuídos entre testes unitários de serviços/segurança/utilitários, testes de camada web (`@WebMvcTest`) e testes de integração ponta a ponta (`AlocaHubIntegrationTest`) com **Testcontainers (`pgvector/pgvector:pg18`)** validando:
+A suíte conta com **150 testes unitários/WebMvc no backend** (incluindo `AiEvaluationSuiteTest` com 20 cenários e `SecurityHardeningWebMvcTest`), **10 testes no frontend (Vitest)** e testes de integração ponta a ponta (`AlocaHubIntegrationTest`) com **Testcontainers (`pgvector/pgvector:pg18`)** validando:
 
 - migrações Liquibase `001`–`021`, índice vetorial HNSW (`COSINE_DISTANCE`), `PgVectorStore`, RAG modular (`/api/ai/ask`, `/api/ai/reindexar`) e Tool Calling seguro com RBAC via `ToolContext` e limite de chamadas (`429`);
 - autenticação JWT, rotação de *refresh tokens*, detecção de reuso e auditoria LGPD;

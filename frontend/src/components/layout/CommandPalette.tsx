@@ -56,10 +56,14 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
       { id: 'nav-clientes', group: 'Navegação', label: 'Clientes', to: '/clientes', icon: Building2 },
       { id: 'nav-alocacoes', group: 'Navegação', label: 'Alocações', to: '/alocacoes', icon: CalendarRange },
       { id: 'nav-vagas', group: 'Navegação', label: 'Vagas & Matching', to: '/vagas', icon: Briefcase },
-      { id: 'nav-candidatos', group: 'Navegação', label: 'Candidatos', to: '/candidatos', icon: UserPlus },
-      { id: 'nav-candidaturas', group: 'Navegação', label: 'Candidaturas', to: '/candidaturas', icon: GitBranch },
       { id: 'nav-catalogos', group: 'Navegação', label: 'Catálogos & CSV', to: '/catalogos', icon: Database },
     ]
+    if (hasRole('ADMIN', 'GESTOR', 'RECRUTADOR')) {
+      base.push(
+        { id: 'nav-candidatos', group: 'Navegação', label: 'Candidatos', to: '/candidatos', icon: UserPlus },
+        { id: 'nav-candidaturas', group: 'Navegação', label: 'Candidaturas', to: '/candidaturas', icon: GitBranch },
+      )
+    }
     if (hasRole('ADMIN')) {
       base.push(
         { id: 'nav-usuarios', group: 'Navegação', label: 'Usuários e permissões', to: '/usuarios', icon: ShieldCheck },
