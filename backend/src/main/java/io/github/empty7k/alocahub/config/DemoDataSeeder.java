@@ -42,7 +42,7 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.core.annotation.Order;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDate;
 import java.util.Arrays;
@@ -75,16 +75,33 @@ public class DemoDataSeeder implements ApplicationRunner {
     private final CandidaturaRepository candidaturaRepository;
     private final PasswordEncoder passwordEncoder;
     private final ObjectProvider<AiIndexacaoService> aiIndexacaoServiceProvider;
+    private final TransactionTemplate transactionTemplate;
 
     @Value("${alocahub.demo.default-password:Demo@AlocaHub2026!}")
     private String defaultPassword;
 
     @Override
-    @Transactional
     public void run(ApplicationArguments args) {
+        boolean semeado = Boolean.TRUE.equals(transactionTemplate.execute(status -> semearDadosIniciais()));
+        if (!semeado) {
+            return;
+        }
+
+        AiIndexacaoService indexacaoService = aiIndexacaoServiceProvider.getIfAvailable();
+        if (indexacaoService != null) {
+            try {
+                indexacaoService.reindexarTudo();
+            } catch (RuntimeException ex) {
+                log.warn("Reindexação vetorial demo ignorada (provedor de embeddings indisponível): {}",
+                        ex.getMessage());
+            }
+        }
+    }
+
+    private boolean semearDadosIniciais() {
         if (empresaRepository.count() > 0) {
             log.info("Base já possui empresas cadastradas; carga inicial demo ignorada.");
-            return;
+            return false;
         }
 
         semearUsuarios();
@@ -352,16 +369,7 @@ public class DemoDataSeeder implements ApplicationRunner {
                 .build());
 
         log.info("Carga inicial demo concluída com sucesso (empresas, vagas, candidatos, colaboradores, alocações e usuários).");
-
-        AiIndexacaoService indexacaoService = aiIndexacaoServiceProvider.getIfAvailable();
-        if (indexacaoService != null) {
-            try {
-                indexacaoService.reindexarTudo();
-            } catch (RuntimeException ex) {
-                log.warn("Reindexação vetorial demo ignorada (provedor de embeddings indisponível): {}",
-                        ex.getMessage());
-            }
-        }
+        return true;
     }
 
     private void semearUsuarios() {

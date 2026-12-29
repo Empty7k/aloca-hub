@@ -12,8 +12,11 @@ import { ProfissionaisPage } from './pages/ProfissionaisPage'
 import { ClientesPage } from './pages/ClientesPage'
 import { AlocacoesPage } from './pages/AlocacoesPage'
 import { VagasPage } from './pages/VagasPage'
+import { CandidatosPage } from './pages/CandidatosPage'
+import { CandidaturasPage } from './pages/CandidaturasPage'
 import { CatalogosPage } from './pages/CatalogosPage'
-import { ModulePlaceholderPage } from './pages/ModulePlaceholderPage'
+import { UsuariosPage } from './pages/UsuariosPage'
+import { AuditoriaPage } from './pages/AuditoriaPage'
 import type { PerfilUsuario } from './types/api'
 
 const queryClient = new QueryClient({
@@ -84,11 +87,7 @@ export function App() {
                     path="/candidatos"
                     element={
                       <ProtectedRoute roles={['ADMIN', 'GESTOR', 'RECRUTADOR']}>
-                        <ModulePlaceholderPage
-                          title="Candidatos"
-                          phase="10C"
-                          description="Banco de talentos com filtros por status, trilha e competências técnicas."
-                        />
+                        <CandidatosPage />
                       </ProtectedRoute>
                     }
                   />
@@ -96,11 +95,7 @@ export function App() {
                     path="/candidaturas"
                     element={
                       <ProtectedRoute roles={['ADMIN', 'GESTOR', 'RECRUTADOR']}>
-                        <ModulePlaceholderPage
-                          title="Candidaturas"
-                          phase="10C"
-                          description="Acompanhamento de etapas do processo seletivo sincronizado com o status do candidato."
-                        />
+                        <CandidaturasPage />
                       </ProtectedRoute>
                     }
                   />
@@ -109,11 +104,7 @@ export function App() {
                     path="/usuarios"
                     element={
                       <ProtectedRoute roles={['ADMIN']}>
-                        <ModulePlaceholderPage
-                          title="Usuários e permissões"
-                          phase="10C"
-                          description="Administração de contas e perfis RBAC (ADMIN, GESTOR, RECRUTADOR e VISUALIZADOR)."
-                        />
+                        <UsuariosPage />
                       </ProtectedRoute>
                     }
                   />
@@ -121,11 +112,7 @@ export function App() {
                     path="/auditoria"
                     element={
                       <ProtectedRoute roles={['ADMIN']}>
-                        <ModulePlaceholderPage
-                          title="Auditoria LGPD"
-                          phase="10C"
-                          description="Consulta filtrável à trilha imutável de eventos de acesso e alteração."
-                        />
+                        <AuditoriaPage />
                       </ProtectedRoute>
                     }
                   />

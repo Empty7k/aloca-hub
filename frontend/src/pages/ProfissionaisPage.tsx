@@ -45,7 +45,8 @@ const STATUS_TONE: Record<StatusColaborador, BadgeTone> = {
 }
 
 export function ProfissionaisPage() {
-  const { isPreviewMode } = useAuth()
+  const { isPreviewMode, hasRole } = useAuth()
+  const canSimulate = hasRole('ADMIN', 'GESTOR', 'RECRUTADOR')
   const navigate = useNavigate()
 
   const [searchInput, setSearchInput] = useState('')
@@ -381,14 +382,16 @@ export function ProfissionaisPage() {
               <Badge tone={STATUS_TONE[selected.status]} dot>
                 {STATUS_COLABORADOR_LABELS[selected.status]}
               </Badge>
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={() => navigate(`/assistente?colaboradorId=${selected.id}`)}
-              >
-                <SlidersHorizontal className="w-3.5 h-3.5" strokeWidth={1.75} />
-                Simular alocação
-              </Button>
+              {canSimulate && (
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => navigate(`/assistente?colaboradorId=${selected.id}`)}
+                >
+                  <SlidersHorizontal className="w-3.5 h-3.5" strokeWidth={1.75} />
+                  Simular alocação
+                </Button>
+              )}
             </div>
 
             <div className="grid grid-cols-2 gap-3 text-[13px] rounded-[8px] border border-border-subtle bg-canvas p-4">

@@ -501,8 +501,10 @@ export function AlocacoesPage() {
         <form onSubmit={handleCriar} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1">
-              <label className="text-[12px] font-medium text-ink-secondary">Profissional</label>
+              <label htmlFor="aloc-colab" className="text-[12px] font-medium text-ink-secondary">Profissional</label>
               <select
+                id="aloc-colab"
+                name="colaboradorId"
                 value={formColabId}
                 onChange={(e) => setFormColabId(e.target.value)}
                 className="w-full h-9 px-2.5 rounded-[6px] bg-canvas border border-border-subtle text-[13px] text-ink"
@@ -515,8 +517,10 @@ export function AlocacoesPage() {
               </select>
             </div>
             <div className="space-y-1">
-              <label className="text-[12px] font-medium text-ink-secondary">Cliente</label>
+              <label htmlFor="aloc-empresa" className="text-[12px] font-medium text-ink-secondary">Cliente</label>
               <select
+                id="aloc-empresa"
+                name="empresaId"
                 value={formEmpresaId}
                 onChange={(e) => setFormEmpresaId(e.target.value)}
                 className="w-full h-9 px-2.5 rounded-[6px] bg-canvas border border-border-subtle text-[13px] text-ink"
@@ -529,8 +533,10 @@ export function AlocacoesPage() {
               </select>
             </div>
             <div className="space-y-1">
-              <label className="text-[12px] font-medium text-ink-secondary">Projeto</label>
+              <label htmlFor="aloc-projeto" className="text-[12px] font-medium text-ink-secondary">Projeto</label>
               <input
+                id="aloc-projeto"
+                name="projeto"
                 value={formProjeto}
                 onChange={(e) => setFormProjeto(e.target.value)}
                 maxLength={120}
@@ -538,8 +544,10 @@ export function AlocacoesPage() {
               />
             </div>
             <div className="space-y-1">
-              <label className="text-[12px] font-medium text-ink-secondary">Função</label>
+              <label htmlFor="aloc-funcao" className="text-[12px] font-medium text-ink-secondary">Função</label>
               <input
+                id="aloc-funcao"
+                name="funcao"
                 value={formFuncao}
                 onChange={(e) => setFormFuncao(e.target.value)}
                 maxLength={80}
@@ -547,8 +555,10 @@ export function AlocacoesPage() {
               />
             </div>
             <div className="space-y-1">
-              <label className="text-[12px] font-medium text-ink-secondary">Dedicação (%)</label>
+              <label htmlFor="aloc-percentual" className="text-[12px] font-medium text-ink-secondary">Dedicação (%)</label>
               <input
+                id="aloc-percentual"
+                name="percentualDedicacao"
                 type="number"
                 min={1}
                 max={100}
@@ -558,8 +568,10 @@ export function AlocacoesPage() {
               />
             </div>
             <div className="space-y-1">
-              <label className="text-[12px] font-medium text-ink-secondary">Status inicial</label>
+              <label htmlFor="aloc-status" className="text-[12px] font-medium text-ink-secondary">Status inicial</label>
               <select
+                id="aloc-status"
+                name="status"
                 value={formStatus}
                 onChange={(e) => setFormStatus(e.target.value as StatusAlocacao)}
                 className="w-full h-9 px-2.5 rounded-[6px] bg-canvas border border-border-subtle text-[13px] text-ink"
@@ -569,8 +581,10 @@ export function AlocacoesPage() {
               </select>
             </div>
             <div className="space-y-1">
-              <label className="text-[12px] font-medium text-ink-secondary">Data início</label>
+              <label htmlFor="aloc-inicio" className="text-[12px] font-medium text-ink-secondary">Data início</label>
               <input
+                id="aloc-inicio"
+                name="dataInicio"
                 type="date"
                 value={formInicio}
                 onChange={(e) => setFormInicio(e.target.value)}
@@ -578,8 +592,10 @@ export function AlocacoesPage() {
               />
             </div>
             <div className="space-y-1">
-              <label className="text-[12px] font-medium text-ink-secondary">Data fim prevista</label>
+              <label htmlFor="aloc-fim" className="text-[12px] font-medium text-ink-secondary">Data fim prevista</label>
               <input
+                id="aloc-fim"
+                name="dataFimPrevista"
                 type="date"
                 value={formFim}
                 onChange={(e) => setFormFim(e.target.value)}

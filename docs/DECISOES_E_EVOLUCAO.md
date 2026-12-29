@@ -190,9 +190,21 @@ Fechar o ciclo de 5 semanas com métricas reproduzíveis de confiabilidade/segur
   5. CSP estrita (`script-src 'self'`, sem script inline via `frontend/public/theme-init.js`), `Permissions-Policy` no Nginx e `apk upgrade --no-cache` no `frontend/Dockerfile`.
   6. Trivy bloqueante (`exit-code: '1'`) tanto na imagem backend quanto na imagem frontend no `.github/workflows/ci.yml`.
 - **Testes adicionais:** `SecurityHardeningWebMvcTest`, bucket IA em `RateLimitFilterTest`, *trust-proxy* em `AuditoriaServiceTest`, sanitização em `AiRagServiceTest`, refresh *single-flight* / RFC 9457 em `api.test.ts`, erros `403`/`429`/`503` em `AssistenteIaPage.test.tsx` e RBAC em `AlocacoesPage.test.tsx`.
-- **Documentação executiva:** [`docs/RELATORIO_AVALIACAO_IA.md`](RELATORIO_AVALIACAO_IA.md) e [`docs/ROTEIRO_DEMO.md`](ROTEIRO_DEMO.md).
+- **Documentação executiva:** [`docs/RELATORIO_AVALIACAO_IA.md`](RELATORIO_AVALIACAO_IA.md).
 
 ### Decisões e Porquê
 - **Trivy bloqueante (`exit-code: '1'`) apenas após estabilizar `apk upgrade` e Spring Boot `4.2.1`:** transforma segurança de container em *quality gate* real no PR sem quebrar o desenvolvimento com CVEs já corrigidas.
 - **Script anti-FOUC externo (`/theme-init.js`):** preserva zero *flash* de tema no carregamento e permite manter `script-src 'self'` sem `'unsafe-inline'` na CSP.
 - **Dataset versionado no Git (`eval-dataset.json`):** garante avaliação reproduzível e comparável a cada evolução de prompt, limiar de similaridade ou modelo LLM.
+
+---
+
+## 9. Etapa 10C (Extra) — 100% das Telas do Frontend Implementadas
+
+### O que foi implementado
+Substituídos os 4 últimos placeholders em `frontend/src/App.tsx` (removendo `ModulePlaceholderPage.tsx`):
+- **`/candidatos` (`CandidatosPage.tsx`):** CRUD completo (`POST`/`PUT`/`DELETE`), filtros por nome e status, seleção múltipla de linguagens, drawer com dados detalhados, validação de URL segura no link do LinkedIn e histórico de candidaturas.
+- **`/candidaturas` (`CandidaturasPage.tsx`):** filtros combináveis (`vagaId`, `candidatoId`, `etapa`), criação de candidatura, atualização de etapa via modal (`PATCH /candidaturas/{id}/etapa` com sincronização automática do status do candidato) e exclusão lógica.
+- **`/usuarios` (`UsuariosPage.tsx` — `ADMIN`):** CRUD de contas e perfis RBAC com proteção impedindo autoexclusão do próprio usuário autenticado.
+- **`/auditoria` (`AuditoriaPage.tsx` — `ADMIN`):** trilha imutável LGPD somente leitura com filtros por recurso (incluindo `AI_RAG`, `AI_TOOL`, `AI_VECTOR_STORE`, `AI_SIMULACAO`), ação e usuário.
+- **Testes adicionais (Vitest):** `CandidaturasPage.test.tsx`, `UsuariosPage.test.tsx` e `AuditoriaPage.test.tsx` (**7 arquivos / 13 testes**).

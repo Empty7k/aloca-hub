@@ -4,6 +4,9 @@ import type {
   AiSimulacaoAlocacao,
   AiSimulacaoAlocacaoRequest,
   Alocacao,
+  AuditoriaEvento,
+  Candidato,
+  Candidatura,
   CatalogoItem,
   Colaborador,
   DashboardResumo,
@@ -402,3 +405,133 @@ export function getPreviewAiAsk(req: AiAskRequest): AiAskResponse {
     simulacoes,
   }
 }
+
+export const PREVIEW_CANDIDATOS: Candidato[] = [
+  {
+    id: '55555555-5555-5555-5555-555555555501',
+    nome: 'Camila Freitas Lima',
+    email: 'camila.freitas@example.com',
+    telefone: '11981001101',
+    linkedinUrl: 'https://linkedin.com/in/camila-freitas-demo',
+    senioridade: 'SENIOR',
+    status: 'APROVADO',
+    trilhaId: 2,
+    cursoId: 1,
+    instituicaoId: 1,
+    linguagemIds: [4, 13],
+    observacoes: 'Excelente desempenho em arquitetura de microsserviços.',
+  },
+  {
+    id: '55555555-5555-5555-5555-555555555502',
+    nome: 'Rafael Nogueira Dias',
+    email: 'rafael.dias@example.com',
+    telefone: '31981001102',
+    linkedinUrl: 'https://linkedin.com/in/rafael-dias-demo',
+    senioridade: 'PLENO',
+    status: 'ENTREVISTA',
+    trilhaId: 7,
+    cursoId: 2,
+    instituicaoId: 2,
+    linguagemIds: [10],
+    observacoes: 'Experiência sólida com pipelines de dados e SQL.',
+  },
+  {
+    id: '55555555-5555-5555-5555-555555555503',
+    nome: 'Beatriz Mendes Carvalho',
+    email: 'beatriz.carvalho@example.com',
+    telefone: null,
+    linkedinUrl: null,
+    senioridade: 'JUNIOR',
+    status: 'EM_ANALISE',
+    trilhaId: 3,
+    cursoId: 3,
+    instituicaoId: 1,
+    linguagemIds: [5],
+    observacoes: null,
+  },
+]
+
+export const PREVIEW_CANDIDATURAS: Candidatura[] = [
+  {
+    id: '66666666-6666-6666-6666-666666666601',
+    vagaId: PREVIEW_VAGAS[1].id,
+    candidatoId: PREVIEW_CANDIDATOS[0].id,
+    etapa: 'PROPOSTA',
+    observacoes: 'Proposta enviada, aguardando retorno até sexta.',
+    dataCandidatura: `${addDaysIso(-9)}T14:30:00`,
+  },
+  {
+    id: '66666666-6666-6666-6666-666666666602',
+    vagaId: PREVIEW_VAGAS[0].id,
+    candidatoId: PREVIEW_CANDIDATOS[1].id,
+    etapa: 'ENTREVISTA_TECNICA',
+    observacoes: 'Agendada com liderança de dados.',
+    dataCandidatura: `${addDaysIso(-4)}T10:15:00`,
+  },
+  {
+    id: '66666666-6666-6666-6666-666666666603',
+    vagaId: PREVIEW_VAGAS[1].id,
+    candidatoId: PREVIEW_CANDIDATOS[2].id,
+    etapa: 'TRIAGEM',
+    observacoes: null,
+    dataCandidatura: `${addDaysIso(-1)}T16:45:00`,
+  },
+]
+
+export const PREVIEW_USUARIOS: UsuarioMe[] = [
+  PREVIEW_USER,
+  {
+    id: '00000000-0000-0000-0000-000000000002',
+    nome: 'Gestor Demo',
+    email: 'gestor@demo.alocahub.local',
+    perfil: 'GESTOR',
+    ativo: true,
+  },
+  {
+    id: '00000000-0000-0000-0000-000000000003',
+    nome: 'Recrutador Demo',
+    email: 'recrutador@demo.alocahub.local',
+    perfil: 'RECRUTADOR',
+    ativo: true,
+  },
+  {
+    id: '00000000-0000-0000-0000-000000000004',
+    nome: 'Visualizador Demo',
+    email: 'viewer@demo.alocahub.local',
+    perfil: 'VISUALIZADOR',
+    ativo: true,
+  },
+]
+
+export const PREVIEW_AUDITORIA: AuditoriaEvento[] = [
+  {
+    id: '77777777-7777-7777-7777-777777777701',
+    usuarioId: PREVIEW_USUARIOS[1].id,
+    acao: 'CONSULTAR_IA',
+    recurso: 'AI_RAG',
+    recursoId: null,
+    detalhe: 'Consulta RAG (fundamentada=true, fontes=2, ferramentas=1, latenciaMs=184, tokensTotal=274)',
+    ipOrigem: '127.0.0.1',
+    dataEvento: `${addDaysIso(0)}T09:15:00`,
+  },
+  {
+    id: '77777777-7777-7777-7777-777777777702',
+    usuarioId: PREVIEW_USUARIOS[3].id,
+    acao: 'EXECUTAR_FERRAMENTA_IA',
+    recurso: 'AI_TOOL',
+    recursoId: 'simularAlocacao',
+    detalhe: 'Acesso negado para perfil sem permissão',
+    ipOrigem: '127.0.0.1',
+    dataEvento: `${addDaysIso(0)}T09:12:00`,
+  },
+  {
+    id: '77777777-7777-7777-7777-777777777703',
+    usuarioId: PREVIEW_USUARIOS[0].id,
+    acao: 'LOGIN_SUCESSO',
+    recurso: 'AUTH',
+    recursoId: PREVIEW_USUARIOS[0].id,
+    detalhe: 'Autenticação JWT realizada com sucesso.',
+    ipOrigem: '127.0.0.1',
+    dataEvento: `${addDaysIso(0)}T09:00:00`,
+  },
+]

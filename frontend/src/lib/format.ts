@@ -1,4 +1,6 @@
 import type {
+  AcaoAuditoria,
+  EtapaProcessoSeletivo,
   PerfilUsuario,
   Senioridade,
   StatusAlocacao,
@@ -6,6 +8,14 @@ import type {
   StatusColaborador,
   StatusVaga,
 } from '../types/api'
+
+const dateTimeFormatter = new Intl.DateTimeFormat('pt-BR', {
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+})
 
 const dateFormatter = new Intl.DateTimeFormat('pt-BR', {
   day: '2-digit',
@@ -23,6 +33,13 @@ export function formatDate(isoDate: string | null | undefined): string {
   const date = new Date(`${isoDate}T00:00:00`)
   if (Number.isNaN(date.getTime())) return isoDate
   return dateFormatter.format(date)
+}
+
+export function formatDateTime(isoDateTime: string | null | undefined): string {
+  if (!isoDateTime) return '—'
+  const date = new Date(isoDateTime)
+  if (Number.isNaN(date.getTime())) return isoDateTime
+  return dateTimeFormatter.format(date)
 }
 
 export function formatShortDate(isoDate: string | null | undefined): string {
@@ -88,6 +105,33 @@ export const STATUS_CANDIDATO_LABELS: Record<StatusCandidato, string> = {
   APROVADO: 'Aprovado',
   REPROVADO: 'Reprovado',
   CONTRATADO: 'Contratado',
+}
+
+export const ETAPA_PROCESSO_LABELS: Record<EtapaProcessoSeletivo, string> = {
+  TRIAGEM: 'Triagem',
+  ENTREVISTA_RH: 'Entrevista RH',
+  TESTE_TECNICO: 'Teste técnico',
+  ENTREVISTA_TECNICA: 'Entrevista técnica',
+  PROPOSTA: 'Proposta',
+  APROVADO: 'Aprovado',
+  REPROVADO: 'Reprovado',
+  DESISTENTE: 'Desistente',
+}
+
+export const ACAO_AUDITORIA_LABELS: Record<AcaoAuditoria, string> = {
+  LOGIN_SUCESSO: 'Login sucesso',
+  LOGIN_FALHA: 'Login falha',
+  TOKEN_REFRESH: 'Refresh token',
+  LOGOUT: 'Logout',
+  CRIAR: 'Criar',
+  ATUALIZAR: 'Atualizar',
+  EXCLUIR: 'Excluir',
+  ALTERAR_SENHA: 'Alterar senha',
+  ALTERAR_STATUS: 'Alterar status',
+  ENCERRAR: 'Encerrar',
+  CONSULTAR_IA: 'Consultar IA',
+  REINDEXAR_IA: 'Reindexar IA',
+  EXECUTAR_FERRAMENTA_IA: 'Executar tool IA',
 }
 
 export function labelForSenioridade(key: string): string {

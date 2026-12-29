@@ -112,6 +112,7 @@ export function LoginPage() {
               </label>
               <input
                 id="login-email"
+                name="email"
                 type="email"
                 autoComplete="email"
                 value={email}
@@ -131,6 +132,7 @@ export function LoginPage() {
               <div className="relative">
                 <input
                   id="login-password"
+                  name="password"
                   type={showPassword ? 'text' : 'password'}
                   autoComplete="current-password"
                   value={senha}

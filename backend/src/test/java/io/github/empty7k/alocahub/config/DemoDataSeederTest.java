@@ -36,13 +36,17 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.DefaultApplicationArguments;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.support.TransactionCallback;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -65,6 +69,7 @@ class DemoDataSeederTest {
     @Mock private CandidaturaRepository candidaturaRepository;
     @Mock private PasswordEncoder passwordEncoder;
     @Mock private ObjectProvider<AiIndexacaoService> aiIndexacaoServiceProvider;
+    @Mock private TransactionTemplate transactionTemplate;
 
     private DemoDataSeeder seeder;
 
@@ -84,9 +89,13 @@ class DemoDataSeederTest {
                 vagaRepository,
                 candidaturaRepository,
                 passwordEncoder,
-                aiIndexacaoServiceProvider
+                aiIndexacaoServiceProvider,
+                transactionTemplate
         );
         ReflectionTestUtils.setField(seeder, "defaultPassword", "Demo@AlocaHub2026!");
+        lenient().when(transactionTemplate.execute(any())).thenAnswer(
+                inv -> ((TransactionCallback<?>) inv.getArgument(0)).doInTransaction(null)
+        );
     }
 
     @Test
@@ -149,5 +158,34 @@ class DemoDataSeederTest {
         assertThat(empresaCaptor.getAllValues())
                 .extracting(EmpresaEntity::getCnpj)
                 .allMatch(CnpjValidatorUtil::isValid);
+    }
+
+    @Test
+    void deveIgnorarFalhaNaReindexacaoSemPropagarExcecao() {
+        when(empresaRepository.count()).thenReturn(0L);
+        when(usuarioRepository.existsByEmailIgnoreCase(anyString())).thenReturn(false);
+        when(passwordEncoder.encode(anyString())).thenReturn("hashed-password");
+        when(trilhaRepository.findAll()).thenReturn(List.of());
+        when(linguagemRepository.findAll()).thenReturn(List.of());
+
+        lenient().when(usuarioRepository.save(any(UsuarioEntity.class))).thenAnswer(inv -> inv.getArgument(0));
+        lenient().when(cargoRepository.save(any(CargoEntity.class))).thenAnswer(inv -> inv.getArgument(0));
+        lenient().when(cursoRepository.save(any(CursoEntity.class))).thenAnswer(inv -> inv.getArgument(0));
+        lenient().when(instituicaoRepository.save(any(InstituicaoEntity.class))).thenAnswer(inv -> inv.getArgument(0));
+        lenient().when(empresaRepository.save(any(EmpresaEntity.class))).thenAnswer(inv -> inv.getArgument(0));
+        lenient().when(candidatoRepository.save(any(CandidatoEntity.class))).thenAnswer(inv -> inv.getArgument(0));
+        lenient().when(colaboradorRepository.save(any(ColaboradorEntity.class))).thenAnswer(inv -> inv.getArgument(0));
+        lenient().when(alocacaoRepository.save(any(AlocacaoEntity.class))).thenAnswer(inv -> inv.getArgument(0));
+        lenient().when(vagaRepository.save(any(VagaEntity.class))).thenAnswer(inv -> inv.getArgument(0));
+        lenient().when(candidaturaRepository.save(any(CandidaturaEntity.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        AiIndexacaoService indexacaoService = mock(AiIndexacaoService.class);
+        when(aiIndexacaoServiceProvider.getIfAvailable()).thenReturn(indexacaoService);
+        doThrow(new RuntimeException("Ollama indisponível")).when(indexacaoService).reindexarTudo();
+
+        seeder.run(new DefaultApplicationArguments());
+
+        verify(transactionTemplate, times(1)).execute(any());
+        verify(indexacaoService, times(1)).reindexarTudo();
     }
 }

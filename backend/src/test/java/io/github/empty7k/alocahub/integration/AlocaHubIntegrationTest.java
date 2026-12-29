@@ -885,6 +885,193 @@ class AlocaHubIntegrationTest {
                 .andExpect(jsonPath("$.page.totalElements").isNumber());
     }
 
+    @Test
+    void deveAtualizarCandidatoColaboradorEVagaMantendoEAlterandoLinguagensSemConflito() throws Exception {
+        MvcResult langsRes = mockMvc.perform(get("/linguagens")
+                        .header("Authorization", bearerToken)
+                        .param("size", "20"))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode langsContent = objectMapper.readTree(langsRes.getResponse().getContentAsString()).get("content");
+        List<Integer> langIds = new ArrayList<>();
+        for (JsonNode node : langsContent) {
+            langIds.add(node.get("id").asInt());
+        }
+        String suffix = UUID.randomUUID().toString().substring(0, 6);
+        while (langIds.size() < 3) {
+            MvcResult createdLang = mockMvc.perform(post("/linguagens")
+                            .header("Authorization", bearerToken)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"nome\":\"Lang" + langIds.size() + suffix + "\"}"))
+                    .andExpect(status().isCreated())
+                    .andReturn();
+            langIds.add(objectMapper.readTree(createdLang.getResponse().getContentAsString()).get("id").asInt());
+        }
+        int lang1 = langIds.get(0);
+        int lang2 = langIds.get(1);
+        int lang3 = langIds.get(2);
+
+        // Candidato: criar com [lang1, lang2], atualizar mantendo, trocar para [lang1, lang3] e limpar para []
+        MvcResult candRes = mockMvc.perform(post("/candidatos")
+                        .header("Authorization", bearerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "nome": "Candidato Skills %s",
+                                  "email": "cand.skills.%s@example.com",
+                                  "senioridade": "SENIOR",
+                                  "linguagemIds": [%d, %d]
+                                }
+                                """.formatted(suffix, suffix, lang1, lang2)))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String candId = objectMapper.readTree(candRes.getResponse().getContentAsString()).get("id").asString();
+
+        mockMvc.perform(put("/candidatos/{id}", candId)
+                        .header("Authorization", bearerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "nome": "Candidato Skills Editado %s",
+                                  "email": "cand.skills.%s@example.com",
+                                  "senioridade": "SENIOR",
+                                  "observacoes": "Mesmas linguagens",
+                                  "linguagemIds": [%d, %d]
+                                }
+                                """.formatted(suffix, suffix, lang1, lang2)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nome").value("Candidato Skills Editado " + suffix))
+                .andExpect(jsonPath("$.linguagemIds", hasSize(2)));
+
+        mockMvc.perform(put("/candidatos/{id}", candId)
+                        .header("Authorization", bearerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "nome": "Candidato Skills Trocado %s",
+                                  "email": "cand.skills.%s@example.com",
+                                  "senioridade": "SENIOR",
+                                  "linguagemIds": [%d, %d]
+                                }
+                                """.formatted(suffix, suffix, lang1, lang3)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.linguagemIds", hasSize(2)))
+                .andExpect(jsonPath("$.linguagemIds", hasItem(lang1)))
+                .andExpect(jsonPath("$.linguagemIds", hasItem(lang3)));
+
+        mockMvc.perform(put("/candidatos/{id}", candId)
+                        .header("Authorization", bearerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "nome": "Candidato Sem Skills %s",
+                                  "email": "cand.skills.%s@example.com",
+                                  "senioridade": "SENIOR",
+                                  "linguagemIds": []
+                                }
+                                """.formatted(suffix, suffix)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.linguagemIds", hasSize(0)));
+
+        // Cargo e empresa para testar colaborador e vaga
+        MvcResult cargoRes = mockMvc.perform(post("/cargos")
+                        .header("Authorization", bearerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nome\":\"Cargo Skills " + suffix + "\"}"))
+                .andExpect(status().isCreated())
+                .andReturn();
+        int cargoId = objectMapper.readTree(cargoRes.getResponse().getContentAsString()).get("id").asInt();
+
+        MvcResult empRes = mockMvc.perform(post("/empresas")
+                        .header("Authorization", bearerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "razaoSocial": "Skills Corp %s LTDA",
+                                  "nomeFantasia": "Skills Corp %s",
+                                  "cnpj": "12.345.678/0001-95",
+                                  "emailContato": "skills.%s@example.com",
+                                  "cidade": "São Paulo",
+                                  "uf": "SP"
+                                }
+                                """.formatted(suffix, suffix, suffix)))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String empId = objectMapper.readTree(empRes.getResponse().getContentAsString()).get("id").asString();
+
+        // Colaborador: criar e atualizar mantendo [lang1, lang2]
+        MvcResult colabRes = mockMvc.perform(post("/colaboradores")
+                        .header("Authorization", bearerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "nome": "Colab Skills %s",
+                                  "emailCorporativo": "colab.skills.%s@alocahub.example",
+                                  "cargoId": %d,
+                                  "senioridade": "PLENO",
+                                  "dataAdmissao": "2026-12-01",
+                                  "linguagemIds": [%d, %d]
+                                }
+                                """.formatted(suffix, suffix, cargoId, lang1, lang2)))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String colabId = objectMapper.readTree(colabRes.getResponse().getContentAsString()).get("id").asString();
+
+        mockMvc.perform(put("/colaboradores/{id}", colabId)
+                        .header("Authorization", bearerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "nome": "Colab Skills Editado %s",
+                                  "emailCorporativo": "colab.skills.%s@alocahub.example",
+                                  "cargoId": %d,
+                                  "senioridade": "PLENO",
+                                  "dataAdmissao": "2026-12-01",
+                                  "linguagemIds": [%d, %d]
+                                }
+                                """.formatted(suffix, suffix, cargoId, lang1, lang2)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nome").value("Colab Skills Editado " + suffix))
+                .andExpect(jsonPath("$.linguagemIds", hasSize(2)));
+
+        // Vaga: criar e atualizar mantendo [lang1, lang2]
+        MvcResult vagaRes = mockMvc.perform(post("/vagas")
+                        .header("Authorization", bearerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "empresaId": "%s",
+                                  "cargoId": %d,
+                                  "titulo": "Vaga Skills %s",
+                                  "senioridade": "SENIOR",
+                                  "quantidadePosicoes": 1,
+                                  "dataAbertura": "2026-12-01",
+                                  "linguagemIds": [%d, %d]
+                                }
+                                """.formatted(empId, cargoId, suffix, lang1, lang2)))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String vagaId = objectMapper.readTree(vagaRes.getResponse().getContentAsString()).get("id").asString();
+
+        mockMvc.perform(put("/vagas/{id}", vagaId)
+                        .header("Authorization", bearerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "empresaId": "%s",
+                                  "cargoId": %d,
+                                  "titulo": "Vaga Skills Editada %s",
+                                  "senioridade": "SENIOR",
+                                  "quantidadePosicoes": 2,
+                                  "dataAbertura": "2026-12-01",
+                                  "linguagemIds": [%d, %d]
+                                }
+                                """.formatted(empId, cargoId, suffix, lang1, lang2)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.titulo").value("Vaga Skills Editada " + suffix))
+                .andExpect(jsonPath("$.linguagemIds", hasSize(2)));
+    }
+
     @TestConfiguration
     static class DeterministicEmbeddingConfig {
 
