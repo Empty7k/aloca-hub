@@ -252,7 +252,7 @@ bash ./mvnw test
 bash ./mvnw -Pcoverage verify
 ```
 
-A suíte conta com **150 testes unitários/WebMvc no backend** (incluindo `AiEvaluationSuiteTest` com 20 cenários e `SecurityHardeningWebMvcTest`), **10 testes no frontend (Vitest)** e testes de integração ponta a ponta (`AlocaHubIntegrationTest`) com **Testcontainers (`pgvector/pgvector:pg18`)** validando:
+A suíte conta com **150 testes unitários/WebMvc no backend** (incluindo `AiEvaluationSuiteTest` com 20 cenários e `SecurityHardeningWebMvcTest`), **13 testes no frontend (Vitest)** e testes de integração ponta a ponta (`AlocaHubIntegrationTest`) com **Testcontainers (`pgvector/pgvector:pg18`)** validando:
 
 - migrações Liquibase `001`–`021`, índice vetorial HNSW (`COSINE_DISTANCE`), `PgVectorStore`, RAG modular (`/api/ai/ask`, `/api/ai/reindexar`) e Tool Calling seguro com RBAC via `ToolContext` e limite de chamadas (`429`);
 - autenticação JWT, rotação de *refresh tokens*, detecção de reuso e auditoria LGPD;

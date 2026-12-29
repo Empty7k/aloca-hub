@@ -277,3 +277,102 @@ export interface EmpresaCreateRequest {
   uf: string
   ativa?: boolean
 }
+
+export type EtapaProcessoSeletivo =
+  | 'TRIAGEM'
+  | 'ENTREVISTA_RH'
+  | 'TESTE_TECNICO'
+  | 'ENTREVISTA_TECNICA'
+  | 'PROPOSTA'
+  | 'APROVADO'
+  | 'REPROVADO'
+  | 'DESISTENTE'
+
+export type AcaoAuditoria =
+  | 'LOGIN_SUCESSO'
+  | 'LOGIN_FALHA'
+  | 'TOKEN_REFRESH'
+  | 'LOGOUT'
+  | 'CRIAR'
+  | 'ATUALIZAR'
+  | 'EXCLUIR'
+  | 'ALTERAR_SENHA'
+  | 'ALTERAR_STATUS'
+  | 'ENCERRAR'
+  | 'CONSULTAR_IA'
+  | 'REINDEXAR_IA'
+  | 'EXECUTAR_FERRAMENTA_IA'
+
+export interface Candidato {
+  id: string
+  nome: string
+  email: string
+  telefone: string | null
+  linkedinUrl: string | null
+  senioridade: Senioridade
+  status: StatusCandidato
+  trilhaId: number | null
+  cursoId: number | null
+  instituicaoId: number | null
+  linguagemIds: number[]
+  observacoes: string | null
+}
+
+export interface CandidatoCreateRequest {
+  nome: string
+  email: string
+  telefone?: string | null
+  linkedinUrl?: string | null
+  senioridade: Senioridade
+  status?: StatusCandidato
+  trilhaId?: number | null
+  cursoId?: number | null
+  instituicaoId?: number | null
+  linguagemIds?: number[]
+  observacoes?: string | null
+}
+
+export interface Candidatura {
+  id: string
+  vagaId: string
+  candidatoId: string
+  etapa: EtapaProcessoSeletivo
+  observacoes: string | null
+  dataCandidatura: string
+}
+
+export interface CandidaturaCreateRequest {
+  vagaId: string
+  candidatoId: string
+  observacoes?: string | null
+}
+
+export interface AtualizarEtapaCandidaturaRequest {
+  etapa: EtapaProcessoSeletivo
+  observacoes?: string | null
+}
+
+export interface UsuarioCreateRequest {
+  nome: string
+  email: string
+  senha: string
+  perfil: PerfilUsuario
+}
+
+export interface UsuarioUpdateRequest {
+  nome: string
+  email: string
+  perfil: PerfilUsuario
+  ativo: boolean
+}
+
+export interface AuditoriaEvento {
+  id: string
+  usuarioId: string | null
+  acao: AcaoAuditoria
+  recurso: string
+  recursoId: string | null
+  detalhe: string | null
+  ipOrigem: string | null
+  dataEvento: string
+}
