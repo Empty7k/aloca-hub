@@ -117,10 +117,16 @@ public class CandidatoService {
         candidato.setTrilha(buscarTrilhaOpcional(request.trilhaId()));
         candidato.setCurso(buscarCursoOpcional(request.cursoId()));
         candidato.setInstituicao(buscarInstituicaoOpcional(request.instituicaoId()));
-        candidato.setLinguagens(buscarLinguagens(request.linguagemIds()));
+        Set<LinguagemEntity> novasLinguagens = buscarLinguagens(request.linguagemIds());
+        if (candidato.getLinguagens() == null) {
+            candidato.setLinguagens(novasLinguagens);
+        } else {
+            candidato.getLinguagens().retainAll(novasLinguagens);
+            candidato.getLinguagens().addAll(novasLinguagens);
+        }
         candidato.setObservacoes(normalizarOpcional(request.observacoes()));
 
-        CandidatoEntity salvo = candidatoRepository.save(candidato);
+        CandidatoEntity salvo = candidatoRepository.saveAndFlush(candidato);
         auditoriaService.registrar(AcaoAuditoria.ATUALIZAR, "CANDIDATO", id.toString(),
                 "Candidato atualizado (status=" + salvo.getStatus().name() + ")");
         eventPublisher.publishEvent(new EntidadeIndexavelEvent(TipoDocumentoAi.CANDIDATO, salvo.getId(), false));

@@ -25,7 +25,7 @@ O **AlocaHub** resolve esse problema com uma API back-end segura, auditável e p
 
 ## Destaques Técnicos
 
-> Para o histórico detalhado etapa por etapa, decisões arquiteturais (ADRs), *trade-offs* e bugs reais corrigidos ao longo da evolução do projeto, consulte [`docs/DECISOES_E_EVOLUCAO.md`](docs/DECISOES_E_EVOLUCAO.md). Para métricas de avaliação da IA e auditoria de segurança, veja [`docs/RELATORIO_AVALIACAO_IA.md`](docs/RELATORIO_AVALIACAO_IA.md); para demonstração rápida, veja [`docs/ROTEIRO_DEMO.md`](docs/ROTEIRO_DEMO.md).
+> Para o histórico detalhado etapa por etapa, decisões arquiteturais (ADRs), *trade-offs* e bugs reais corrigidos ao longo da evolução do projeto, consulte [`docs/DECISOES_E_EVOLUCAO.md`](docs/DECISOES_E_EVOLUCAO.md). Para métricas de avaliação da IA e auditoria de segurança, veja [`docs/RELATORIO_AVALIACAO_IA.md`](docs/RELATORIO_AVALIACAO_IA.md).
 
 - **Arquitetura limpa e padronizada:** organização em camadas com contratos de **Use Cases** por operação, DTOs imutáveis (`record`), validação com Bean Validation + validador real de **CNPJ** e respostas de erro seguindo **RFC 9457 (`ProblemDetail`)**.
 - **Validação temporal de alocações (*sweep-line*):** garante matematicamente que a soma do percentual de dedicação (`ATIVA` + `PLANEJADA`) de um colaborador nunca ultrapasse **100%** em nenhum intervalo de datas.

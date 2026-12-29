@@ -139,9 +139,15 @@ public class VagaService {
         }
         vaga.setDataAbertura(dataAbertura);
         vaga.setDataFechamento(request.dataFechamento());
-        vaga.setLinguagens(buscarLinguagens(request.linguagemIds()));
+        Set<LinguagemEntity> novasLinguagens = buscarLinguagens(request.linguagemIds());
+        if (vaga.getLinguagens() == null) {
+            vaga.setLinguagens(novasLinguagens);
+        } else {
+            vaga.getLinguagens().retainAll(novasLinguagens);
+            vaga.getLinguagens().addAll(novasLinguagens);
+        }
 
-        VagaEntity salva = vagaRepository.save(vaga);
+        VagaEntity salva = vagaRepository.saveAndFlush(vaga);
         auditoriaService.registrar(AcaoAuditoria.ATUALIZAR, "VAGA", id.toString(),
                 "Vaga atualizada (status=" + salva.getStatus().name() + ")");
         eventPublisher.publishEvent(new EntidadeIndexavelEvent(TipoDocumentoAi.VAGA, salva.getId(), false));

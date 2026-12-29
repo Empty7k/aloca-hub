@@ -190,7 +190,7 @@ Fechar o ciclo de 5 semanas com métricas reproduzíveis de confiabilidade/segur
   5. CSP estrita (`script-src 'self'`, sem script inline via `frontend/public/theme-init.js`), `Permissions-Policy` no Nginx e `apk upgrade --no-cache` no `frontend/Dockerfile`.
   6. Trivy bloqueante (`exit-code: '1'`) tanto na imagem backend quanto na imagem frontend no `.github/workflows/ci.yml`.
 - **Testes adicionais:** `SecurityHardeningWebMvcTest`, bucket IA em `RateLimitFilterTest`, *trust-proxy* em `AuditoriaServiceTest`, sanitização em `AiRagServiceTest`, refresh *single-flight* / RFC 9457 em `api.test.ts`, erros `403`/`429`/`503` em `AssistenteIaPage.test.tsx` e RBAC em `AlocacoesPage.test.tsx`.
-- **Documentação executiva:** [`docs/RELATORIO_AVALIACAO_IA.md`](RELATORIO_AVALIACAO_IA.md) e [`docs/ROTEIRO_DEMO.md`](ROTEIRO_DEMO.md).
+- **Documentação executiva:** [`docs/RELATORIO_AVALIACAO_IA.md`](RELATORIO_AVALIACAO_IA.md).
 
 ### Decisões e Porquê
 - **Trivy bloqueante (`exit-code: '1'`) apenas após estabilizar `apk upgrade` e Spring Boot `4.2.1`:** transforma segurança de container em *quality gate* real no PR sem quebrar o desenvolvimento com CVEs já corrigidas.

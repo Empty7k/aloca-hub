@@ -169,9 +169,15 @@ public class ColaboradorService {
             colaborador.setStatus(request.status());
         }
         colaborador.setDataAdmissao(request.dataAdmissao());
-        colaborador.setLinguagens(buscarLinguagens(request.linguagemIds()));
+        Set<LinguagemEntity> novasLinguagens = buscarLinguagens(request.linguagemIds());
+        if (colaborador.getLinguagens() == null) {
+            colaborador.setLinguagens(novasLinguagens);
+        } else {
+            colaborador.getLinguagens().retainAll(novasLinguagens);
+            colaborador.getLinguagens().addAll(novasLinguagens);
+        }
 
-        ColaboradorEntity salvo = colaboradorRepository.save(colaborador);
+        ColaboradorEntity salvo = colaboradorRepository.saveAndFlush(colaborador);
         auditoriaService.registrar(AcaoAuditoria.ATUALIZAR, "COLABORADOR", id.toString(),
                 "Colaborador atualizado (status=" + salvo.getStatus().name() + ")");
         eventPublisher.publishEvent(new EntidadeIndexavelEvent(TipoDocumentoAi.COLABORADOR, salvo.getId(), false));
