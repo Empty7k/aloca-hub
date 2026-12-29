@@ -2,6 +2,7 @@ package io.github.empty7k.alocahub.service;
 
 import io.github.empty7k.alocahub.entity.RefreshTokenEntity;
 import io.github.empty7k.alocahub.entity.UsuarioEntity;
+import io.github.empty7k.alocahub.enums.AcaoAuditoria;
 import io.github.empty7k.alocahub.enums.PerfilUsuario;
 import io.github.empty7k.alocahub.exception.AutenticacaoException;
 import io.github.empty7k.alocahub.repository.RefreshTokenRepository;
@@ -18,7 +19,9 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -71,7 +74,8 @@ class RefreshTokenServiceTest {
 
     @Test
     void deveDetectarReusoERevogarTodosOsTokensDoUsuario() {
-        RefreshTokenService service = new RefreshTokenService(refreshTokenRepository, 3600);
+        AuditoriaService auditoriaService = mock(AuditoriaService.class);
+        RefreshTokenService service = new RefreshTokenService(refreshTokenRepository, 3600, auditoriaService);
         UUID userId = UUID.randomUUID();
         UsuarioEntity usuario = UsuarioEntity.builder().id(userId).ativo(true).build();
         RefreshTokenEntity revogado = RefreshTokenEntity.builder()
@@ -86,6 +90,12 @@ class RefreshTokenServiceTest {
         assertThatThrownBy(() -> service.validarERotacionar("token-usado"))
                 .isInstanceOf(AutenticacaoException.class);
         verify(refreshTokenRepository).revogarTodosAtivosPorUsuario(eq(userId), any(LocalDateTime.class));
+        verify(auditoriaService).registrarComUsuario(
+                eq(userId),
+                eq(AcaoAuditoria.REUSO_REFRESH_TOKEN),
+                eq("AUTH"),
+                eq(userId.toString()),
+                anyString());
     }
 
     @Test

@@ -254,8 +254,9 @@ bash ./mvnw -Pcoverage verify
 
 A suíte conta com **150 testes unitários/WebMvc no backend** (incluindo `AiEvaluationSuiteTest` com 20 cenários e `SecurityHardeningWebMvcTest`), **13 testes no frontend (Vitest)** e testes de integração ponta a ponta (`AlocaHubIntegrationTest`) com **Testcontainers (`pgvector/pgvector:pg18`)** validando:
 
-- migrações Liquibase `001`–`021`, índice vetorial HNSW (`COSINE_DISTANCE`), `PgVectorStore`, RAG modular (`/api/ai/ask`, `/api/ai/reindexar`) e Tool Calling seguro com RBAC via `ToolContext` e limite de chamadas (`429`);
-- autenticação JWT, rotação de *refresh tokens*, detecção de reuso e auditoria LGPD;
+- migrações Liquibase `001`–`022`, índice vetorial HNSW (`COSINE_DISTANCE`), `PgVectorStore`, RAG modular (`/api/ai/ask`, `/api/ai/reindexar`) e Tool Calling seguro com RBAC via `ToolContext` e limite de chamadas (`429`);
+- autenticação JWT, rotação de *refresh tokens*, detecção de reuso e auditoria LGPD (incluindo `ACESSO_NEGADO` e `REUSO_REFRESH_TOKEN`);
+- validação estrita `http(s)://` para URLs externas no backend (`linkedinUrl`) em defesa em profundidade;
 - *soft delete* com recriação e unicidade *case-insensitive*;
 - importação CSV síncrona e assíncrona com persistência de erros;
 - fluxo completo do core (empresa → vaga → *matching* → candidatura → colaborador → alocação → encerramento → dashboard);
@@ -265,7 +266,8 @@ A suíte conta com **150 testes unitários/WebMvc no backend** (incluindo `AiEva
 
 ## CI/CD e Segurança Contínua
 
-- **CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)):** em `push` e `pull_request` para `main` e `develop`, executa `mvnw -B -Pcoverage verify` (testes com PostgreSQL 18 real via Testcontainers + cobertura **JaCoCo** publicada no *Job Summary* e como artefato), constrói a imagem Docker com scan **Trivy** (`CRITICAL`/`HIGH`), e no job `frontend-build` roda `npm ci && npm run typecheck && npm test && npm run build`.
+- **CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)):** em `push` e `pull_request` para `main` e `develop`, executa `mvnw -B -Pcoverage verify` (testes com PostgreSQL 18 real via Testcontainers + cobertura **JaCoCo** publicada no *Job Summary* e como artefato), constrói as imagens Docker backend e frontend com scan **Trivy** bloqueante (`CRITICAL`/`HIGH`), executa `npm ci && npm run typecheck && npm test && npm run build` no `frontend-build` e roda **Gitleaks** (`secret-scan`) em todo o histórico Git.
+- **DAST ([`.github/workflows/dast.yml`](.github/workflows/dast.yml)):** em `push`/`pull_request` na `main` (e disparo manual), sobe o stack efêmero via Docker Compose, executa **OWASP ZAP API Scan** (`/v3/api-docs`) e **Baseline Scan** no SPA Nginx, publica tabela de alertas no *Job Summary* e falha o pipeline caso detecte qualquer vulnerabilidade **`High`**.
 - **CD ([`.github/workflows/cd.yml`](.github/workflows/cd.yml)):** em `push` para `main`, tags semânticas `v*` ou disparo manual, constrói e publica a imagem multi-stage no **GitHub Container Registry** (`ghcr.io/empty7k/aloca-hub`).
 - **CodeQL ([`.github/workflows/codeql.yml`](.github/workflows/codeql.yml)):** análise estática de segurança (SAST) para Java em `push`/`pull_request` na `main` e agendamento semanal.
 - **Dependabot ([`.github/dependabot.yml`](.github/dependabot.yml)):** verificação semanal automática de atualizações para Maven, Docker e GitHub Actions.

@@ -2,8 +2,11 @@ package io.github.empty7k.alocahub.service;
 
 import io.github.empty7k.alocahub.entity.RefreshTokenEntity;
 import io.github.empty7k.alocahub.entity.UsuarioEntity;
+import io.github.empty7k.alocahub.enums.AcaoAuditoria;
 import io.github.empty7k.alocahub.exception.AutenticacaoException;
 import io.github.empty7k.alocahub.repository.RefreshTokenRepository;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,13 +30,28 @@ public class RefreshTokenService {
 
     private final RefreshTokenRepository refreshTokenRepository;
     private final long refreshExpirationSeconds;
+    private final AuditoriaService auditoriaService;
     private final SecureRandom secureRandom = new SecureRandom();
 
-    public RefreshTokenService(
+    RefreshTokenService(RefreshTokenRepository refreshTokenRepository, long refreshExpirationSeconds) {
+        this(refreshTokenRepository, refreshExpirationSeconds, (AuditoriaService) null);
+    }
+
+    RefreshTokenService(
             RefreshTokenRepository refreshTokenRepository,
-            @Value("${security.jwt.refresh-expiration-seconds:604800}") long refreshExpirationSeconds) {
+            long refreshExpirationSeconds,
+            AuditoriaService auditoriaService) {
         this.refreshTokenRepository = refreshTokenRepository;
         this.refreshExpirationSeconds = refreshExpirationSeconds;
+        this.auditoriaService = auditoriaService;
+    }
+
+    @Autowired
+    public RefreshTokenService(
+            RefreshTokenRepository refreshTokenRepository,
+            @Value("${security.jwt.refresh-expiration-seconds:604800}") long refreshExpirationSeconds,
+            ObjectProvider<AuditoriaService> auditoriaServiceProvider) {
+        this(refreshTokenRepository, refreshExpirationSeconds, auditoriaServiceProvider.getIfAvailable());
     }
 
     public String emitir(UsuarioEntity usuario) {
@@ -67,6 +85,18 @@ public class RefreshTokenService {
 
         if (entity.isRevogado()) {
             refreshTokenRepository.revogarTodosAtivosPorUsuario(entity.getUsuario().getId(), agora);
+            if (auditoriaService != null) {
+                try {
+                    auditoriaService.registrarComUsuario(
+                            entity.getUsuario().getId(),
+                            AcaoAuditoria.REUSO_REFRESH_TOKEN,
+                            "AUTH",
+                            entity.getUsuario().getId().toString(),
+                            "Reuso de refresh token revogado detectado; todas as sessões foram encerradas.");
+                } catch (RuntimeException ignored) {
+                    // Garante que a exceção de autenticação seja sempre lançada.
+                }
+            }
             throw new AutenticacaoException(MENSAGEM_INVALIDO);
         }
 

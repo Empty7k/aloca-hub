@@ -7,6 +7,8 @@ import io.github.empty7k.alocahub.security.JwtTokenService;
 import io.github.empty7k.alocahub.security.RateLimitFilter;
 import io.github.empty7k.alocahub.security.RestAccessDeniedHandler;
 import io.github.empty7k.alocahub.security.RestAuthenticationEntryPoint;
+import io.github.empty7k.alocahub.service.AuditoriaService;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -140,10 +142,13 @@ public class SecurityConfig {
             ObjectMapper objectMapper,
             JwtDecoder jwtDecoder,
             JwtAuthenticationConverter jwtAuthenticationConverter,
-            CorsConfigurationSource corsConfigurationSource) throws Exception {
+            CorsConfigurationSource corsConfigurationSource,
+            ObjectProvider<AuditoriaService> auditoriaServiceProvider) throws Exception {
 
         RestAuthenticationEntryPoint entryPoint = new RestAuthenticationEntryPoint(objectMapper);
-        RestAccessDeniedHandler accessDeniedHandler = new RestAccessDeniedHandler(objectMapper);
+        RestAccessDeniedHandler accessDeniedHandler = new RestAccessDeniedHandler(
+                objectMapper,
+                auditoriaServiceProvider.getIfAvailable());
         CorrelationIdFilter correlationIdFilter = new CorrelationIdFilter();
         RateLimitFilter rateLimitFilter = new RateLimitFilter(
                 rateLimitEnabled,

@@ -82,3 +82,7 @@ databaseChangeLog:
   - include:
       file: changes/021-expandir-acoes-auditoria-ia.sql
       relativeToChangelogFile: true
+
+  - include:
+      file: changes/022-expandir-acoes-auditoria-seguranca.sql
+      relativeToChangelogFile: true

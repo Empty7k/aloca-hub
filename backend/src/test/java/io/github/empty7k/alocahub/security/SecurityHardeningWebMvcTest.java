@@ -11,6 +11,7 @@ import io.github.empty7k.alocahub.controller.CandidaturaController;
 import io.github.empty7k.alocahub.controller.VagaController;
 import io.github.empty7k.alocahub.dto.vaga.MatchProfissionalDTO;
 import io.github.empty7k.alocahub.dto.vaga.MatchingVagaResponseDTO;
+import io.github.empty7k.alocahub.enums.AcaoAuditoria;
 import io.github.empty7k.alocahub.enums.Senioridade;
 import io.github.empty7k.alocahub.service.AuditoriaService;
 import io.github.empty7k.alocahub.service.CandidatoService;
@@ -31,6 +32,11 @@ import java.util.UUID;
 
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.not;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -80,6 +86,41 @@ class SecurityHardeningWebMvcTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
                 .andExpect(status().isForbidden());
+
+        verify(auditoriaService, atLeastOnce()).registrar(
+                eq(AcaoAuditoria.ACESSO_NEGADO),
+                eq("SEGURANCA"),
+                isNull(),
+                anyString());
+    }
+
+    @Test
+    void deveRejeitarLinkedinUrlComEsquemaPerigoso() throws Exception {
+        var gestor = jwt().authorities(new SimpleGrantedAuthority("ROLE_GESTOR"));
+
+        mockMvc.perform(post("/candidatos").with(gestor)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "nome": "Candidato XSS",
+                                  "email": "xss@example.com",
+                                  "linkedinUrl": "javascript:alert(1)",
+                                  "senioridade": "PLENO"
+                                }
+                                """))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(post("/candidatos").with(gestor)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "nome": "Candidato Data",
+                                  "email": "data@example.com",
+                                  "linkedinUrl": "data:text/html,<script>alert(1)</script>",
+                                  "senioridade": "PLENO"
+                                }
+                                """))
+                .andExpect(status().isBadRequest());
     }
 
     @Test

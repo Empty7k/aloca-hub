@@ -1,5 +1,7 @@
 package io.github.empty7k.alocahub.security;
 
+import io.github.empty7k.alocahub.enums.AcaoAuditoria;
+import io.github.empty7k.alocahub.service.AuditoriaService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.HttpStatus;
@@ -15,9 +17,15 @@ import java.time.OffsetDateTime;
 public class RestAccessDeniedHandler implements AccessDeniedHandler {
 
     private final ObjectMapper objectMapper;
+    private final AuditoriaService auditoriaService;
 
     public RestAccessDeniedHandler(ObjectMapper objectMapper) {
+        this(objectMapper, null);
+    }
+
+    public RestAccessDeniedHandler(ObjectMapper objectMapper, AuditoriaService auditoriaService) {
         this.objectMapper = objectMapper;
+        this.auditoriaService = auditoriaService;
     }
 
     @Override
@@ -25,6 +33,18 @@ public class RestAccessDeniedHandler implements AccessDeniedHandler {
             HttpServletRequest request,
             HttpServletResponse response,
             AccessDeniedException accessDeniedException) throws IOException {
+        if (auditoriaService != null) {
+            try {
+                auditoriaService.registrar(
+                        AcaoAuditoria.ACESSO_NEGADO,
+                        "SEGURANCA",
+                        null,
+                        "Acesso negado em " + request.getMethod() + " " + request.getRequestURI());
+            } catch (RuntimeException ignored) {
+                // Não interrompe a resposta 403 caso a auditoria falhe momentaneamente.
+            }
+        }
+
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(
                 HttpStatus.FORBIDDEN,
                 "Você não tem permissão para acessar este recurso."

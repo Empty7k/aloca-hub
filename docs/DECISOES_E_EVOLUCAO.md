@@ -208,3 +208,18 @@ Substituídos os 4 últimos placeholders em `frontend/src/App.tsx` (removendo `M
 - **`/usuarios` (`UsuariosPage.tsx` — `ADMIN`):** CRUD de contas e perfis RBAC com proteção impedindo autoexclusão do próprio usuário autenticado.
 - **`/auditoria` (`AuditoriaPage.tsx` — `ADMIN`):** trilha imutável LGPD somente leitura com filtros por recurso (incluindo `AI_RAG`, `AI_TOOL`, `AI_VECTOR_STORE`, `AI_SIMULACAO`), ação e usuário.
 - **Testes adicionais (Vitest):** `CandidaturasPage.test.tsx`, `UsuariosPage.test.tsx` e `AuditoriaPage.test.tsx` (**7 arquivos / 13 testes**).
+
+---
+
+## 10. Hardening DevSecOps — Validação de URL, Auditoria de Segurança, Gitleaks e OWASP ZAP
+
+### O que foi implementado
+- **Validação estrita `http(s)://` em `linkedinUrl` (`CandidatoRequestDTO.java`):** `@Pattern(regexp = "^(\\s*|https?://\\S+)$")` rejeita esquemas perigosos (`javascript:`, `data:`, `vbscript:`) diretamente na API com HTTP `400 Bad Request` (defesa em profundidade além da sanitização no frontend).
+- **Eventos dedicados de auditoria de segurança (Liquibase `022`):** adicionadas ações `ACESSO_NEGADO` e `REUSO_REFRESH_TOKEN` no banco (`ck_auditoria_acao`), no enum `AcaoAuditoria`, em `RestAccessDeniedHandler` (`recurso=SEGURANCA`), em `RefreshTokenService` (`recurso=AUTH`, persistido em `REQUIRES_NEW` antes do rollback da exceção) e nos filtros/badges da tela `AuditoriaPage.tsx`.
+- **Secret Scanning (`.gitleaks.toml` + job `secret-scan` em `.github/workflows/ci.yml`):** varredura bloqueante com `ghcr.io/gitleaks/gitleaks:v8.24.2` no histórico completo (`fetch-depth: 0`), com allowlist cirúrgica apenas para templates `.env.example` e fixture local `docs/http/http-client.env.json`.
+- **DAST Automatizado (`.github/workflows/dast.yml`):** sobe o stack efêmero (`postgres` + `api` + `web`), executa **OWASP ZAP API Scan** (`/v3/api-docs`) e **OWASP ZAP Baseline Scan** (`http://127.0.0.1:3000`), publica resumo no `$GITHUB_STEP_SUMMARY`, salva artefatos (`owasp-zap-reports`) e falha o pipeline em qualquer alerta **`High`**.
+
+### Decisões e Porquê
+- **Auditoria em `RestAccessDeniedHandler` e `RefreshTokenService` via `ObjectProvider<AuditoriaService>`:** mantém compatibilidade com testes unitários isolados sem depender de contexto completo e garante persistência em `REQUIRES_NEW` mesmo quando a transação de login/refresh sofre rollback.
+- **ZAP rodando contra stack efêmero em CI em vez de ambiente produtivo:** permite execução reproduzível e agressiva de descoberta de falhas sem risco de poluir logs, disparar *rate-limit* ou degradar disponibilidade em produção.
+- **Container oficial do Gitleaks em vez de Action com licença:** mantém o pipeline 100% open-source, reprodutível e sem dependência de chave comercial.

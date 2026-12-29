@@ -132,6 +132,8 @@ export const ACAO_AUDITORIA_LABELS: Record<AcaoAuditoria, string> = {
   CONSULTAR_IA: 'Consultar IA',
   REINDEXAR_IA: 'Reindexar IA',
   EXECUTAR_FERRAMENTA_IA: 'Executar tool IA',
+  ACESSO_NEGADO: 'Acesso negado',
+  REUSO_REFRESH_TOKEN: 'Reuso de refresh token',
 }
 
 export function labelForSenioridade(key: string): string {
