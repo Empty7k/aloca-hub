@@ -208,8 +208,10 @@ export function ClientesPage() {
       >
         <form onSubmit={handleSubmit} className="space-y-3.5">
           <div className="space-y-1">
-            <label className="text-[12px] font-medium text-ink-secondary">Razão social</label>
+            <label htmlFor="cli-razao" className="text-[12px] font-medium text-ink-secondary">Razão social</label>
             <input
+              id="cli-razao"
+              name="razaoSocial"
               required
               value={form.razaoSocial}
               onChange={(e) => setForm((f) => ({ ...f, razaoSocial: e.target.value }))}
@@ -218,8 +220,10 @@ export function ClientesPage() {
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1">
-              <label className="text-[12px] font-medium text-ink-secondary">Nome fantasia</label>
+              <label htmlFor="cli-fantasia" className="text-[12px] font-medium text-ink-secondary">Nome fantasia</label>
               <input
+                id="cli-fantasia"
+                name="nomeFantasia"
                 required
                 value={form.nomeFantasia}
                 onChange={(e) => setForm((f) => ({ ...f, nomeFantasia: e.target.value }))}
@@ -227,8 +231,10 @@ export function ClientesPage() {
               />
             </div>
             <div className="space-y-1">
-              <label className="text-[12px] font-medium text-ink-secondary">CNPJ</label>
+              <label htmlFor="cli-cnpj" className="text-[12px] font-medium text-ink-secondary">CNPJ</label>
               <input
+                id="cli-cnpj"
+                name="cnpj"
                 required
                 value={form.cnpj}
                 onChange={(e) => setForm((f) => ({ ...f, cnpj: e.target.value }))}
@@ -237,8 +243,10 @@ export function ClientesPage() {
               />
             </div>
             <div className="space-y-1">
-              <label className="text-[12px] font-medium text-ink-secondary">E-mail de contato</label>
+              <label htmlFor="cli-email" className="text-[12px] font-medium text-ink-secondary">E-mail de contato</label>
               <input
+                id="cli-email"
+                name="emailContato"
                 required
                 type="email"
                 value={form.emailContato}
@@ -247,16 +255,20 @@ export function ClientesPage() {
               />
             </div>
             <div className="space-y-1">
-              <label className="text-[12px] font-medium text-ink-secondary">Telefone</label>
+              <label htmlFor="cli-telefone" className="text-[12px] font-medium text-ink-secondary">Telefone</label>
               <input
+                id="cli-telefone"
+                name="telefone"
                 value={form.telefone ?? ''}
                 onChange={(e) => setForm((f) => ({ ...f, telefone: e.target.value }))}
                 className="w-full h-9 px-2.5 rounded-[6px] bg-canvas border border-border-subtle text-[13px] text-ink"
               />
             </div>
             <div className="space-y-1">
-              <label className="text-[12px] font-medium text-ink-secondary">Cidade</label>
+              <label htmlFor="cli-cidade" className="text-[12px] font-medium text-ink-secondary">Cidade</label>
               <input
+                id="cli-cidade"
+                name="cidade"
                 required
                 value={form.cidade}
                 onChange={(e) => setForm((f) => ({ ...f, cidade: e.target.value }))}
@@ -264,8 +276,10 @@ export function ClientesPage() {
               />
             </div>
             <div className="space-y-1">
-              <label className="text-[12px] font-medium text-ink-secondary">UF</label>
+              <label htmlFor="cli-uf" className="text-[12px] font-medium text-ink-secondary">UF</label>
               <input
+                id="cli-uf"
+                name="uf"
                 required
                 maxLength={2}
                 value={form.uf}

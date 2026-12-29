@@ -157,10 +157,12 @@ export function CatalogosPage() {
         <Card className="p-4">
           <form onSubmit={handleCreate} className="flex flex-wrap items-end gap-3">
             <div className="flex-1 min-w-[200px] space-y-1">
-              <label className="text-[12px] font-medium text-ink-secondary">
+              <label htmlFor="cat-nome" className="text-[12px] font-medium text-ink-secondary">
                 Novo registro em {tab}
               </label>
               <input
+                id="cat-nome"
+                name="nome"
                 required
                 value={novoNome}
                 onChange={(e) => setNovoNome(e.target.value)}
@@ -171,16 +173,20 @@ export function CatalogosPage() {
             {tab === 'instituicoes' && (
               <>
                 <div className="w-[180px] space-y-1">
-                  <label className="text-[12px] font-medium text-ink-secondary">Cidade</label>
+                  <label htmlFor="cat-cidade" className="text-[12px] font-medium text-ink-secondary">Cidade</label>
                   <input
+                    id="cat-cidade"
+                    name="cidade"
                     value={novaCidade}
                     onChange={(e) => setNovaCidade(e.target.value)}
                     className="w-full h-9 px-2.5 rounded-[6px] bg-canvas border border-border-subtle text-[13px] text-ink"
                   />
                 </div>
                 <div className="w-[80px] space-y-1">
-                  <label className="text-[12px] font-medium text-ink-secondary">UF</label>
+                  <label htmlFor="cat-uf" className="text-[12px] font-medium text-ink-secondary">UF</label>
                   <input
+                    id="cat-uf"
+                    name="uf"
                     maxLength={2}
                     value={novaUf}
                     onChange={(e) => setNovaUf(e.target.value.toUpperCase())}
@@ -211,6 +217,9 @@ export function CatalogosPage() {
           </div>
           <form onSubmit={handleUploadCsv} className="flex flex-wrap items-center gap-3">
             <input
+              id="cat-csv-file"
+              name="file"
+              aria-label="Arquivo CSV de instituições"
               type="file"
               accept=".csv,text/csv"
               onChange={(e) => setCsvFile(e.target.files?.[0] ?? null)}

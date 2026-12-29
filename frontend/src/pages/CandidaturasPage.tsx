@@ -234,6 +234,8 @@ export function CandidaturasPage() {
       <Card className="p-4">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
           <select
+            id="candt-filter-vaga"
+            name="vagaId"
             aria-label="Filtrar por vaga"
             value={vagaFilter}
             onChange={(e) => {
@@ -251,6 +253,8 @@ export function CandidaturasPage() {
           </select>
 
           <select
+            id="candt-filter-candidato"
+            name="candidatoId"
             aria-label="Filtrar por candidato"
             value={candidatoFilter}
             onChange={(e) => {
@@ -268,6 +272,8 @@ export function CandidaturasPage() {
           </select>
 
           <select
+            id="candt-filter-etapa"
+            name="etapa"
             aria-label="Filtrar por etapa"
             value={etapaFilter}
             onChange={(e) => {
@@ -392,8 +398,10 @@ export function CandidaturasPage() {
       >
         <form onSubmit={handleCreate} className="space-y-3.5">
           <div className="space-y-1">
-            <label className="text-[12px] font-medium text-ink-secondary">Vaga</label>
+            <label htmlFor="candt-vaga" className="text-[12px] font-medium text-ink-secondary">Vaga</label>
             <select
+              id="candt-vaga"
+              name="vagaId"
               value={newVagaId}
               onChange={(e) => setNewVagaId(e.target.value)}
               className="w-full h-9 px-2.5 rounded-[6px] bg-canvas border border-border-subtle text-[13px] text-ink"
@@ -406,8 +414,10 @@ export function CandidaturasPage() {
             </select>
           </div>
           <div className="space-y-1">
-            <label className="text-[12px] font-medium text-ink-secondary">Candidato</label>
+            <label htmlFor="candt-candidato" className="text-[12px] font-medium text-ink-secondary">Candidato</label>
             <select
+              id="candt-candidato"
+              name="candidatoId"
               value={newCandidatoId}
               onChange={(e) => setNewCandidatoId(e.target.value)}
               className="w-full h-9 px-2.5 rounded-[6px] bg-canvas border border-border-subtle text-[13px] text-ink"
@@ -420,8 +430,10 @@ export function CandidaturasPage() {
             </select>
           </div>
           <div className="space-y-1">
-            <label className="text-[12px] font-medium text-ink-secondary">Observações</label>
+            <label htmlFor="candt-obs" className="text-[12px] font-medium text-ink-secondary">Observações</label>
             <textarea
+              id="candt-obs"
+              name="observacoes"
               rows={2}
               value={newObs}
               onChange={(e) => setNewObs(e.target.value)}
@@ -464,6 +476,7 @@ export function CandidaturasPage() {
             </label>
             <select
               id="stage-select"
+              name="etapa"
               value={nextEtapa}
               onChange={(e) => setNextEtapa(e.target.value as EtapaProcessoSeletivo)}
               className="w-full h-9 px-2.5 rounded-[6px] bg-canvas border border-border-subtle text-[13px] text-ink"
@@ -476,8 +489,10 @@ export function CandidaturasPage() {
             </select>
           </div>
           <div className="space-y-1">
-            <label className="text-[12px] font-medium text-ink-secondary">Observações</label>
+            <label htmlFor="stage-obs" className="text-[12px] font-medium text-ink-secondary">Observações</label>
             <textarea
+              id="stage-obs"
+              name="observacoes"
               rows={2}
               value={nextObs}
               onChange={(e) => setNextObs(e.target.value)}

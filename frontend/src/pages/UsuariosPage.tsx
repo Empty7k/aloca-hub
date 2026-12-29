@@ -225,6 +225,9 @@ export function UsuariosPage() {
               strokeWidth={1.75}
             />
             <input
+              id="usr-filter-nome"
+              name="nome"
+              aria-label="Buscar usuário por nome"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
               placeholder="Buscar usuário por nome..."
@@ -232,6 +235,8 @@ export function UsuariosPage() {
             />
           </div>
           <select
+            id="usr-filter-perfil"
+            name="perfil"
             aria-label="Filtrar por perfil"
             value={perfilFilter}
             onChange={(e) => {
@@ -248,6 +253,8 @@ export function UsuariosPage() {
             ))}
           </select>
           <select
+            id="usr-filter-ativo"
+            name="ativo"
             aria-label="Filtrar por status"
             value={ativoFilter}
             onChange={(e) => {
@@ -380,6 +387,8 @@ export function UsuariosPage() {
             </label>
             <input
               id="usr-nome"
+              name="nome"
+              autoComplete="name"
               required
               maxLength={100}
               value={createForm.nome}
@@ -393,6 +402,8 @@ export function UsuariosPage() {
             </label>
             <input
               id="usr-email"
+              name="email"
+              autoComplete="email"
               required
               type="email"
               maxLength={150}
@@ -408,6 +419,8 @@ export function UsuariosPage() {
               </label>
               <input
                 id="usr-senha"
+                name="senha"
+                autoComplete="new-password"
                 required
                 type="password"
                 minLength={8}
@@ -423,6 +436,7 @@ export function UsuariosPage() {
               </label>
               <select
                 id="usr-perfil"
+                name="perfil"
                 value={createForm.perfil}
                 onChange={(e) =>
                   setCreateForm((f) => ({ ...f, perfil: e.target.value as PerfilUsuario }))
@@ -463,8 +477,13 @@ export function UsuariosPage() {
       >
         <form onSubmit={handleEdit} className="space-y-3.5">
           <div className="space-y-1">
-            <label className="text-[12px] font-medium text-ink-secondary">Nome</label>
+            <label htmlFor="usr-edit-nome" className="text-[12px] font-medium text-ink-secondary">
+              Nome
+            </label>
             <input
+              id="usr-edit-nome"
+              name="nome"
+              autoComplete="name"
               required
               maxLength={100}
               value={editForm.nome}
@@ -473,8 +492,13 @@ export function UsuariosPage() {
             />
           </div>
           <div className="space-y-1">
-            <label className="text-[12px] font-medium text-ink-secondary">E-mail</label>
+            <label htmlFor="usr-edit-email" className="text-[12px] font-medium text-ink-secondary">
+              E-mail
+            </label>
             <input
+              id="usr-edit-email"
+              name="email"
+              autoComplete="email"
               required
               type="email"
               maxLength={150}
@@ -485,8 +509,12 @@ export function UsuariosPage() {
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
             <div className="space-y-1">
-              <label className="text-[12px] font-medium text-ink-secondary">Perfil RBAC</label>
+              <label htmlFor="usr-edit-perfil" className="text-[12px] font-medium text-ink-secondary">
+                Perfil RBAC
+              </label>
               <select
+                id="usr-edit-perfil"
+                name="perfil"
                 value={editForm.perfil}
                 onChange={(e) =>
                   setEditForm((f) => ({ ...f, perfil: e.target.value as PerfilUsuario }))
@@ -500,8 +528,13 @@ export function UsuariosPage() {
                 ))}
               </select>
             </div>
-            <label className="inline-flex items-center gap-2 h-9 px-3 rounded-[6px] border border-border-subtle bg-canvas text-[13px] text-ink cursor-pointer">
+            <label
+              htmlFor="usr-edit-ativo"
+              className="inline-flex items-center gap-2 h-9 px-3 rounded-[6px] border border-border-subtle bg-canvas text-[13px] text-ink cursor-pointer"
+            >
               <input
+                id="usr-edit-ativo"
+                name="ativo"
                 type="checkbox"
                 checked={editForm.ativo}
                 onChange={(e) => setEditForm((f) => ({ ...f, ativo: e.target.checked }))}

@@ -297,6 +297,9 @@ export function CandidatosPage() {
               strokeWidth={1.75}
             />
             <input
+              id="cand-filter-nome"
+              name="nome"
+              aria-label="Buscar candidato por nome"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
               placeholder="Buscar candidato por nome..."
@@ -304,6 +307,8 @@ export function CandidatosPage() {
             />
           </div>
           <select
+            id="cand-filter-status"
+            name="status"
             aria-label="Filtrar por status"
             value={statusFilter}
             onChange={(e) => {
@@ -581,8 +586,10 @@ export function CandidatosPage() {
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1">
-              <label className="text-[12px] font-medium text-ink-secondary">Nome completo</label>
+              <label htmlFor="cand-nome" className="text-[12px] font-medium text-ink-secondary">Nome completo</label>
               <input
+                id="cand-nome"
+                name="nome"
                 required
                 maxLength={120}
                 value={form.nome}
@@ -591,8 +598,10 @@ export function CandidatosPage() {
               />
             </div>
             <div className="space-y-1">
-              <label className="text-[12px] font-medium text-ink-secondary">E-mail</label>
+              <label htmlFor="cand-email" className="text-[12px] font-medium text-ink-secondary">E-mail</label>
               <input
+                id="cand-email"
+                name="email"
                 required
                 type="email"
                 maxLength={150}
@@ -602,8 +611,10 @@ export function CandidatosPage() {
               />
             </div>
             <div className="space-y-1">
-              <label className="text-[12px] font-medium text-ink-secondary">Telefone</label>
+              <label htmlFor="cand-telefone" className="text-[12px] font-medium text-ink-secondary">Telefone</label>
               <input
+                id="cand-telefone"
+                name="telefone"
                 maxLength={20}
                 value={form.telefone ?? ''}
                 onChange={(e) => setForm((f) => ({ ...f, telefone: e.target.value }))}
@@ -611,8 +622,10 @@ export function CandidatosPage() {
               />
             </div>
             <div className="space-y-1">
-              <label className="text-[12px] font-medium text-ink-secondary">LinkedIn (URL)</label>
+              <label htmlFor="cand-linkedin" className="text-[12px] font-medium text-ink-secondary">LinkedIn (URL)</label>
               <input
+                id="cand-linkedin"
+                name="linkedinUrl"
                 maxLength={255}
                 value={form.linkedinUrl ?? ''}
                 onChange={(e) => setForm((f) => ({ ...f, linkedinUrl: e.target.value }))}
@@ -621,8 +634,10 @@ export function CandidatosPage() {
               />
             </div>
             <div className="space-y-1">
-              <label className="text-[12px] font-medium text-ink-secondary">Senioridade</label>
+              <label htmlFor="cand-senioridade" className="text-[12px] font-medium text-ink-secondary">Senioridade</label>
               <select
+                id="cand-senioridade"
+                name="senioridade"
                 value={form.senioridade}
                 onChange={(e) => setForm((f) => ({ ...f, senioridade: e.target.value as Senioridade }))}
                 className="w-full h-9 px-2.5 rounded-[6px] bg-canvas border border-border-subtle text-[13px] text-ink"
@@ -635,8 +650,10 @@ export function CandidatosPage() {
               </select>
             </div>
             <div className="space-y-1">
-              <label className="text-[12px] font-medium text-ink-secondary">Status</label>
+              <label htmlFor="cand-status" className="text-[12px] font-medium text-ink-secondary">Status</label>
               <select
+                id="cand-status"
+                name="status"
                 value={form.status ?? 'EM_ANALISE'}
                 onChange={(e) => setForm((f) => ({ ...f, status: e.target.value as StatusCandidato }))}
                 className="w-full h-9 px-2.5 rounded-[6px] bg-canvas border border-border-subtle text-[13px] text-ink"
@@ -649,8 +666,10 @@ export function CandidatosPage() {
               </select>
             </div>
             <div className="space-y-1">
-              <label className="text-[12px] font-medium text-ink-secondary">Trilha</label>
+              <label htmlFor="cand-trilha" className="text-[12px] font-medium text-ink-secondary">Trilha</label>
               <select
+                id="cand-trilha"
+                name="trilhaId"
                 value={form.trilhaId ?? ''}
                 onChange={(e) =>
                   setForm((f) => ({ ...f, trilhaId: e.target.value ? Number(e.target.value) : null }))
@@ -666,8 +685,10 @@ export function CandidatosPage() {
               </select>
             </div>
             <div className="space-y-1">
-              <label className="text-[12px] font-medium text-ink-secondary">Curso</label>
+              <label htmlFor="cand-curso" className="text-[12px] font-medium text-ink-secondary">Curso</label>
               <select
+                id="cand-curso"
+                name="cursoId"
                 value={form.cursoId ?? ''}
                 onChange={(e) =>
                   setForm((f) => ({ ...f, cursoId: e.target.value ? Number(e.target.value) : null }))
@@ -683,8 +704,10 @@ export function CandidatosPage() {
               </select>
             </div>
             <div className="space-y-1 sm:col-span-2">
-              <label className="text-[12px] font-medium text-ink-secondary">Instituição</label>
+              <label htmlFor="cand-instituicao" className="text-[12px] font-medium text-ink-secondary">Instituição</label>
               <select
+                id="cand-instituicao"
+                name="instituicaoId"
                 value={form.instituicaoId ?? ''}
                 onChange={(e) =>
                   setForm((f) => ({
@@ -705,8 +728,8 @@ export function CandidatosPage() {
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-[12px] font-medium text-ink-secondary">Linguagens / Stack</label>
-            <div className="flex flex-wrap gap-1.5">
+            <p id="cand-linguagens-label" className="text-[12px] font-medium text-ink-secondary">Linguagens / Stack</p>
+            <div role="group" aria-labelledby="cand-linguagens-label" className="flex flex-wrap gap-1.5">
               {(catalogsQuery.data?.linguagens ?? []).map((lang) => {
                 const active = (form.linguagemIds ?? []).includes(lang.id)
                 return (
@@ -728,8 +751,10 @@ export function CandidatosPage() {
           </div>
 
           <div className="space-y-1">
-            <label className="text-[12px] font-medium text-ink-secondary">Observações</label>
+            <label htmlFor="cand-observacoes" className="text-[12px] font-medium text-ink-secondary">Observações</label>
             <textarea
+              id="cand-observacoes"
+              name="observacoes"
               rows={2}
               value={form.observacoes ?? ''}
               onChange={(e) => setForm((f) => ({ ...f, observacoes: e.target.value }))}
