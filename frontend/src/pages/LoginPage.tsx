@@ -255,7 +255,7 @@ export function LoginPage() {
 
         <div className="flex items-center justify-between text-[12px] text-[#98A6B8] border-t border-white/12 pt-5">
           <span>Spring Boot 4 · PostgreSQL 18</span>
-          <span className="tabular-nums">v0.3.0</span>
+          <span className="tabular-nums">v1.1.0</span>
         </div>
       </div>
     </div>
