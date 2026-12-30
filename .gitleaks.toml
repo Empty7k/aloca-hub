@@ -1,0 +1,12 @@
+title = "AlocaHub Gitleaks Configuration"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Ignora apenas arquivos de exemplo/template e fixtures locais de demonstração"
+paths = [
+  '''backend/\.env\.example$''',
+  '''frontend/\.env\.example$''',
+  '''docs/http/http-client\.env\.json$''',
+]

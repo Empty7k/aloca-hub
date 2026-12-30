@@ -131,3 +131,17 @@ jobs:
       - name: Install dependencies and build frontend
         working-directory: frontend
         run: npm ci && npm run typecheck && npm test && npm run build
+
+  secret-scan:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository (full history)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Scan secrets with Gitleaks
+        run: |
+          docker run --rm -v "${GITHUB_WORKSPACE}:/repo" ghcr.io/gitleaks/gitleaks:v8.24.2 \
+            git /repo --config /repo/.gitleaks.toml --redact --verbose --exit-code 1

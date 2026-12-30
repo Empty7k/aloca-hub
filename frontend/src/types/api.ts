@@ -302,6 +302,8 @@ export type AcaoAuditoria =
   | 'CONSULTAR_IA'
   | 'REINDEXAR_IA'
   | 'EXECUTAR_FERRAMENTA_IA'
+  | 'ACESSO_NEGADO'
+  | 'REUSO_REFRESH_TOKEN'
 
 export interface Candidato {
   id: string

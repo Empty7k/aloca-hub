@@ -97,7 +97,7 @@ info:
   app:
     name: AlocaHub API
     description: API para organização do recrutamento e alocação de profissionais de TI
-    version: 0.3.0
+    version: 1.1.0
 
 springdoc:
   swagger-ui:

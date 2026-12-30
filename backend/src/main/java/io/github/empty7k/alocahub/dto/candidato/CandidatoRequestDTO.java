@@ -5,6 +5,7 @@ import io.github.empty7k.alocahub.enums.StatusCandidato;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 import java.util.Set;
@@ -23,6 +24,10 @@ public record CandidatoRequestDTO(
         String telefone,
 
         @Size(max = 255, message = "A URL do LinkedIn deve ter no máximo 255 caracteres")
+        @Pattern(
+                regexp = "^(\\s*|https?://\\S+)$",
+                message = "A URL do LinkedIn deve começar com http:// ou https://"
+        )
         String linkedinUrl,
 
         @NotNull(message = "A senioridade é obrigatória")

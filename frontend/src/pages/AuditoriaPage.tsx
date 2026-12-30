@@ -14,6 +14,7 @@ import { Skeleton } from '../components/ui/Skeleton'
 
 const RECURSOS_PRESETS = [
   'AUTH',
+  'SEGURANCA',
   'USUARIO',
   'EMPRESA',
   'CANDIDATO',
@@ -41,6 +42,8 @@ const ACAO_TONE: Record<AcaoAuditoria, BadgeTone> = {
   CONSULTAR_IA: 'accent',
   REINDEXAR_IA: 'accent',
   EXECUTAR_FERRAMENTA_IA: 'active',
+  ACESSO_NEGADO: 'conflict',
+  REUSO_REFRESH_TOKEN: 'conflict',
 }
 
 export function AuditoriaPage() {

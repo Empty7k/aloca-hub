@@ -1,0 +1,137 @@
+name: DAST Security Scan (OWASP ZAP)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  zap-dast:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Generate ephemeral CI environment file
+        run: |
+          JWT_SECRET=$(openssl rand -hex 32)
+          cat <<EOF > backend/.env
+          SPRING_PROFILES_ACTIVE=demo
+          POSTGRES_DB=alocahub
+          POSTGRES_USER=alocahub
+          POSTGRES_PASSWORD=ci_dast_pass_2026
+          DB_URL=jdbc:postgresql://localhost:5432/alocahub
+          DB_USERNAME=alocahub
+          DB_PASSWORD=ci_dast_pass_2026
+          JWT_SECRET=${JWT_SECRET}
+          JWT_EXPIRATION_SECONDS=3600
+          JWT_REFRESH_EXPIRATION_SECONDS=604800
+          CORS_ALLOWED_ORIGINS=http://localhost:3000,http://127.0.0.1:3000
+          RATE_LIMIT_ENABLED=true
+          RATE_LIMIT_LOGIN_RPM=15
+          RATE_LIMIT_API_RPM=120
+          RATE_LIMIT_AI_RPM=20
+          RATE_LIMIT_TRUST_PROXY_HEADERS=false
+          SWAGGER_UI_ENABLED=true
+          API_DOCS_ENABLED=true
+          AI_CHAT_PROVIDER=ollama
+          AI_EMBEDDING_PROVIDER=ollama
+          OLLAMA_PULL_STRATEGY=never
+          OPENAI_API_KEY=disabled
+          EOF
+
+      - name: Start ephemeral stack (postgres + api + web)
+        run: |
+          docker compose -f backend/docker-compose.yaml up -d --build
+          for i in $(seq 1 36); do
+            if curl -sf http://127.0.0.1:8080/actuator/health/readiness | grep -q '"status":"UP"' \
+               && curl -sf -o /dev/null http://127.0.0.1:3000/; then
+              echo "Stack ready on attempt $i"
+              exit 0
+            fi
+            sleep 5
+          done
+          docker compose -f backend/docker-compose.yaml ps
+          docker compose -f backend/docker-compose.yaml logs api --tail=100
+          exit 1
+
+      - name: Prepare report directory
+        run: mkdir -p zap-reports && chmod 777 zap-reports
+
+      - name: Run OWASP ZAP API Scan (OpenAPI)
+        run: |
+          docker run --rm --network host -v "${GITHUB_WORKSPACE}/zap-reports:/zap/wrk:rw" \
+            ghcr.io/zaproxy/zaproxy:stable zap-api-scan.py \
+            -t http://127.0.0.1:8080/v3/api-docs -f openapi \
+            -r zap-api-report.html -J zap-api-report.json -w zap-api-report.md -I
+
+      - name: Run OWASP ZAP Baseline Scan (Web SPA / Nginx)
+        run: |
+          docker run --rm --network host -v "${GITHUB_WORKSPACE}/zap-reports:/zap/wrk:rw" \
+            ghcr.io/zaproxy/zaproxy:stable zap-baseline.py \
+            -t http://127.0.0.1:3000 \
+            -r zap-web-report.html -J zap-web-report.json -w zap-web-report.md -I
+
+      - name: Evaluate ZAP reports (fail on High alerts)
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import json, os, sys
+
+          reports = [
+              ("API (/v3/api-docs)", "zap-reports/zap-api-report.json"),
+              ("Web (http://127.0.0.1:3000)", "zap-reports/zap-web-report.json"),
+          ]
+          summary = ["## OWASP ZAP DAST Summary", "", "| Alvo | High | Medium | Low | Informational |", "| --- | ---: | ---: | ---: | ---: |"]
+          high_found = False
+
+          for label, path in reports:
+              if not os.path.exists(path):
+                  summary.append(f"| {label} | N/A | N/A | N/A | N/A |")
+                  high_found = True
+                  continue
+              with open(path, encoding="utf-8") as f:
+                  data = json.load(f)
+              counts = {"3": 0, "2": 0, "1": 0, "0": 0}
+              high_alerts = []
+              for site in data.get("site", []):
+                  for alert in site.get("alerts", []):
+                      risk = str(alert.get("riskcode", "0"))
+                      if risk in counts:
+                          counts[risk] += 1
+                      if risk == "3":
+                          high_alerts.append(alert.get("name", "Unknown"))
+              if counts["3"] > 0:
+                  high_found = True
+              summary.append(f"| {label} | {counts['3']} | {counts['2']} | {counts['1']} | {counts['0']} |")
+              if high_alerts:
+                  summary.append("")
+                  summary.append(f"**Alertas High em {label}:** " + ", ".join(high_alerts))
+
+          step_summary = os.environ.get("GITHUB_STEP_SUMMARY")
+          if step_summary:
+              with open(step_summary, "a", encoding="utf-8") as f:
+                  f.write("\n".join(summary) + "\n")
+          print("\n".join(summary))
+
+          if high_found:
+              sys.exit(1)
+          PY
+
+      - name: Upload OWASP ZAP reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: owasp-zap-reports
+          path: zap-reports/
+          if-no-files-found: ignore
+
+      - name: Tear down ephemeral stack
+        if: always()
+        run: |
+          docker compose -f backend/docker-compose.yaml down -v || true
+          rm -f backend/.env
